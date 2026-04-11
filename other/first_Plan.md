@@ -80,6 +80,14 @@ Layout mirrors the Toggl Track desktop reference screenshot the user provided du
 - Every project belongs to a client
 - Color picker for visual distinction in timer view and reports
 
+**Archive semantics**:
+- Archived clients and projects are **hidden from pickers and filter dropdowns** (project picker in the top bar, client/project filters on the summary strip, autocomplete suggestions)
+- They **remain visible on historical entry rows** — the project name and color still render correctly on past entries, so reports and history stay accurate
+- A new timer cannot be started on an archived project; archiving a client archives its projects
+- Unarchive is always available from the management screen
+
+**Time entry deletion**: time entries can be **hard-deleted** directly from the row (and from an expanded segment). No soft-delete, no archive — the row is gone.
+
 ---
 
 ## Running Timer – Persistence
@@ -88,6 +96,18 @@ Layout mirrors the Toggl Track desktop reference screenshot the user provided du
 - On **stop**: set `end_time`, compute `duration_seconds`
 - Handles PC shutdown, app close, and app restart gracefully (running timer is recovered from the DB on next launch)
 - Only one running timer at a time
+- The user **can edit** the running entry's ticket number, description and project while it is running — changes are saved in place without stopping the timer
+
+---
+
+## Time & Dates
+
+- All timestamps (`start_time`, `end_time`, created/updated) are stored in **UTC** in SQLite as ISO-8601 text
+- All display in the UI uses the user's **local** time zone (conversion happens at the view layer)
+- Day grouping in the entry list uses **local** calendar days
+- Entries that cross **midnight (local time)** are **split** into two segments at 00:00 local, so each segment belongs cleanly to one day
+  - Split happens at stop time and also live while a timer runs past midnight
+  - The cumulation logic treats the two halves as separate rows on their respective days
 
 ---
 
@@ -130,11 +150,34 @@ Similar to Toggl desktop: if the user is inactive for longer than a threshold wh
 
 ## Technical Direction
 
-- **Native desktop app for Windows**, built with **Avalonia** (.NET)
-- SQLite as the database — a single file stored under `%APPDATA%\TimeTrack\timetrack.db`
-  - Access via `Microsoft.Data.Sqlite` (and optionally EF Core)
-- Single-window app, published as a self-contained single-file .NET binary
+- **Native desktop app for Windows**, built with **Avalonia** (latest stable, 11.x) on **.NET 10** (latest)
+- SQLite as the database — a single file stored **next to the app executable** (portable, see below)
+  - Access via **EF Core** (with the `Microsoft.EntityFrameworkCore.Sqlite` provider)
+  - Schema is managed with **EF Core migrations**; the app runs `Database.Migrate()` on startup so a fresh copy just works
+- Single-window app, published as a **self-contained, single-file, portable** `.exe` — no installer, no registry footprint beyond the "Start with Windows" entry
 - MVVM via **`CommunityToolkit.Mvvm`** (source generators, lightweight)
+
+### Portable layout
+
+The app is **fully portable** — drop the folder anywhere (USB stick, Dropbox, `C:\Tools\TimeTrack\`, …) and it runs. Everything lives alongside the `.exe`:
+
+```
+TimeTrack\
+  TimeTrack.exe
+  timetrack.db        ← SQLite database
+  logs\               ← rolling log files
+  backups\            ← default backup folder (overridable in Settings)
+```
+
+- No `%APPDATA%` usage — the app resolves its data directory from the executable's own path
+- Moving the folder moves all data with it
+- Only one user (me), so no multi-user profile handling
+
+### Single-instance enforcement
+
+- On startup the app acquires a **named mutex** (e.g. `Global\TimeTrack.SingleInstance`)
+- If the mutex is already held, the second launch does **not** open a new window — it signals the running instance to show/focus its main window and then exits
+- Prevents two processes from writing to the same `timetrack.db` or racing on the running timer
 
 ---
 
@@ -150,7 +193,7 @@ Similar to Toggl desktop: if the user is inactive for longer than a threshold wh
 - SQLite backup is done via the online backup API (`SqliteConnection.BackupDatabase`) so it's safe even while the app is writing
 - **Retention**: keep the last N backups (default 48 = roughly 2 days of hourly backups), configurable in Settings; older files are pruned automatically after each successful backup
 - If the backup folder is unset, unreachable, or write-fails, show a non-blocking warning in the status bar; never block the UI or the running timer
-- Backups are never restored automatically — restoring is a manual action (user replaces `%APPDATA%\TimeTrack\timetrack.db` while the app is closed)
+- Backups are never restored automatically — restoring is a manual action (user replaces `timetrack.db` next to the executable while the app is closed)
 
 ---
 
@@ -158,12 +201,19 @@ Similar to Toggl desktop: if the user is inactive for longer than a threshold wh
 
 A small settings screen reached from the main window (e.g. gear icon in the top bar). Contains:
 
-- **Backup folder** (folder picker) + "Back up now" button + retention count
+- **Backup folder** (folder picker, defaults to `./backups` next to the exe) + "Back up now" button + retention count
 - **Idle detection threshold** (minutes, default 5)
-- **Start with Windows** (on/off)
+- **Start with Windows** (on/off) — implemented by writing the executable's absolute path to the per-user `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` registry key; toggling the setting adds or removes that value. No elevation required, no scheduled task, no Startup-folder shortcut.
 - **Close to tray vs quit** (on/off, default: close to tray)
 
 Settings are persisted in the SQLite DB in a simple `settings` key/value table.
+
+### Window state persistence
+
+- The app remembers and restores **window size, position, and maximized state** across launches
+- Stored in the `settings` table (keys: `window.x`, `window.y`, `window.width`, `window.height`, `window.maximized`)
+- On startup, if the saved position is off-screen (e.g. a monitor was unplugged), fall back to centered on the primary monitor
+- Saved on window close and on move/resize (debounced)
 
 ---
 
@@ -184,7 +234,14 @@ Settings are persisted in the SQLite DB in a simple `settings` key/value table.
 
 ## Decisions
 
-- **Stack**: Avalonia (.NET) with `CommunityToolkit.Mvvm` — chosen for user's familiarity with .NET
+- **Stack**: Avalonia 11.x on **.NET 10** with `CommunityToolkit.Mvvm` and **EF Core** (SQLite provider, migrations on startup) — chosen for user's familiarity with .NET
+- **Portable** deployment: single-file self-contained `.exe`, data stored next to the executable; no installer, no `%APPDATA%`
+- **Single-instance** enforced via named mutex; a second launch focuses the running window
+- Archived clients/projects are hidden from pickers but remain on historical rows; time entries are hard-deleted
+- **UTC in storage, local in view**; entries crossing local midnight are split at 00:00
+- Running entries are **editable in place** (ticket / description / project) without stopping the timer
+- **Start with Windows** via `HKCU\...\Run` registry key
+- **Window state** (size / position / maximized) is persisted in the `settings` table and restored on launch
 - **No validation** on the ticket number field — free-form string
 - **Not** a web app and **not** Dockerized — native Windows desktop only
 - Single-screen app: timer + list + filters + reports all live on one view
