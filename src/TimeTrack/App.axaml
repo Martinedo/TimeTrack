@@ -1,0 +1,22 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="TimeTrack.App"
+             xmlns:local="using:TimeTrack"
+             xmlns:vm="using:TimeTrack.ViewModels"
+             RequestedThemeVariant="Dark">
+
+    <Application.Resources>
+        <vm:NullToBoolConverter x:Key="NullToBool"/>
+        <vm:BoolToTextConverter x:Key="StartStopText"/>
+        <vm:BoolToTipConverter x:Key="StartStopTip"/>
+        <vm:DateRangePresetNameConverter x:Key="DateRangeName"/>
+    </Application.Resources>
+
+    <Application.DataTemplates>
+        <local:ViewLocator/>
+    </Application.DataTemplates>
+
+    <Application.Styles>
+        <FluentTheme />
+    </Application.Styles>
+</Application>

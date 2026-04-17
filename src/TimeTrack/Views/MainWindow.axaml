@@ -1,0 +1,383 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TimeTrack.ViewModels"
+        xmlns:svc="using:TimeTrack.Services"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="700"
+        x:Class="TimeTrack.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Width="1100" Height="700"
+        MinWidth="520" MinHeight="480"
+        Title="TimeTrack">
+
+    <Window.Styles>
+        <Style Selector="Button.round">
+            <Setter Property="CornerRadius" Value="28"/>
+            <Setter Property="Width" Value="56"/>
+            <Setter Property="Height" Value="56"/>
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+        <Style Selector="Button.round.running">
+            <Setter Property="Background" Value="#E03D3D"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Button.round.idle">
+            <Setter Property="Background" Value="#3DB371"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Button.timerText">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="8,2"/>
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="FontSize" Value="24"/>
+        </Style>
+        <Style Selector="Button.timerText:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#2A2A2A"/>
+        </Style>
+        <Style Selector="TextBlock.sectionHeader">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="#7A7A7A"/>
+        </Style>
+        <Style Selector="Border.topBar">
+            <Setter Property="Background" Value="#1E1E1E"/>
+            <Setter Property="Padding" Value="12,10"/>
+        </Style>
+        <Style Selector="Border.summaryStrip">
+            <Setter Property="Background" Value="#252525"/>
+            <Setter Property="Padding" Value="12,6"/>
+        </Style>
+        <Style Selector="Border.dayHeader">
+            <Setter Property="Background" Value="#2C2C2C"/>
+            <Setter Property="Padding" Value="12,6"/>
+        </Style>
+        <Style Selector="Border.row">
+            <Setter Property="Background" Value="#1F1F1F"/>
+            <Setter Property="BorderBrush" Value="#2C2C2C"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Border.row:pointerover">
+            <Setter Property="Background" Value="#262626"/>
+        </Style>
+        <!-- Hover-only icons: hidden by default, shown when the row is hovered -->
+        <Style Selector="Border.row Button.hoverCopy">
+            <Setter Property="Opacity" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="4,0"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.row:pointerover Button.hoverCopy">
+            <Setter Property="Opacity" Value="0.8"/>
+        </Style>
+        <Style Selector="Border.row Button.hoverPlay">
+            <Setter Property="Opacity" Value="0"/>
+            <Setter Property="MinWidth" Value="0"/>
+        </Style>
+        <Style Selector="Border.row:pointerover Button.hoverPlay">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="Button.countBadge">
+            <Setter Property="Background" Value="#3A3A3A"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Width" Value="26"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+    </Window.Styles>
+
+    <DockPanel>
+
+        <!-- Top bar (always visible, responsive) -->
+        <Border Classes="topBar" DockPanel.Dock="Top">
+            <Grid ColumnDefinitions="110,*,170,Auto,Auto">
+
+                <AutoCompleteBox Grid.Column="0"
+                                 PlaceholderText="Ticket #"
+                                 Text="{Binding TicketNumber}"
+                                 ItemsSource="{Binding Suggestions}"
+                                 FilterMode="Contains"
+                                 MinimumPrefixLength="1"
+                                 ValueMemberBinding="{Binding TicketNumber}"
+                                 SelectionChanged="OnTicketSuggestionSelected"
+                                 VerticalAlignment="Center"
+                                 Margin="0,0,8,0">
+                    <AutoCompleteBox.ItemTemplate>
+                        <DataTemplate DataType="svc:AutocompleteSuggestion">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding TicketNumber}" FontWeight="Bold"
+                                           Foreground="#AAAAAA" Margin="0,0,8,0"/>
+                                <TextBlock Text="{Binding Description}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </AutoCompleteBox.ItemTemplate>
+                </AutoCompleteBox>
+
+                <AutoCompleteBox Grid.Column="1"
+                                 PlaceholderText="What are you working on?"
+                                 Text="{Binding Description}"
+                                 ItemsSource="{Binding Suggestions}"
+                                 FilterMode="Contains"
+                                 MinimumPrefixLength="1"
+                                 ValueMemberBinding="{Binding Description}"
+                                 SelectionChanged="OnDescriptionSuggestionSelected"
+                                 VerticalAlignment="Center"
+                                 Margin="0,0,8,0">
+                    <AutoCompleteBox.ItemTemplate>
+                        <DataTemplate DataType="svc:AutocompleteSuggestion">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding TicketNumber}" FontWeight="Bold"
+                                           Foreground="#AAAAAA" Margin="0,0,8,0"/>
+                                <TextBlock Text="{Binding Description}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </AutoCompleteBox.ItemTemplate>
+                </AutoCompleteBox>
+
+                <ComboBox Grid.Column="2"
+                          ItemsSource="{Binding AllProjects}"
+                          SelectedItem="{Binding SelectedProject}"
+                          PlaceholderText="Project"
+                          VerticalAlignment="Center"
+                          Margin="0,0,12,0">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <Border Background="{Binding Color}" Width="10" Height="10" CornerRadius="5" Margin="0,0,6,0"/>
+                                <TextBlock Text="{Binding Name}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <!-- Timer text: click to edit running start time -->
+                <Button Grid.Column="3"
+                        Classes="timerText"
+                        Content="{Binding TimerText}"
+                        Click="OnEditRunningTimer"
+                        ToolTip.Tip="Click to adjust running timer"
+                        VerticalAlignment="Center"
+                        Margin="0,0,12,0"/>
+
+                <Button Grid.Column="4"
+                        Classes="round"
+                        Classes.running="{Binding IsRunning}"
+                        Classes.idle="{Binding !IsRunning}"
+                        Command="{Binding StartStopCommand}"
+                        Content="{Binding IsRunning, Converter={StaticResource StartStopText}}"
+                        ToolTip.Tip="{Binding IsRunning, Converter={StaticResource StartStopTip}}"/>
+            </Grid>
+        </Border>
+
+        <!-- Summary strip (totals + filters + actions menu) -->
+        <Border Classes="summaryStrip" DockPanel.Dock="Top">
+            <Grid RowDefinitions="Auto,Auto">
+
+                <!-- Row 0: totals + overflow menu -->
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <TextBlock Classes="sectionHeader" Text="{Binding TotalLabel}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding TotalText}" FontFamily="Consolas" FontSize="16" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding FilterContext}"
+                                   IsVisible="{Binding HasFilterContext}"
+                                   Foreground="#BBBBBB" FontSize="11"
+                                   VerticalAlignment="Center" Margin="12,0,0,0"/>
+                        <TextBlock Text="{Binding BackupStatus}" Foreground="#7A7A7A" FontSize="11" VerticalAlignment="Center" Margin="20,0,0,0"/>
+                    </StackPanel>
+                    <Button Grid.Column="1"
+                            Content="⋮"
+                            FontSize="18"
+                            FontWeight="Bold"
+                            Width="36" Height="30"
+                            Padding="0"
+                            ToolTip.Tip="More actions">
+                        <Button.Flyout>
+                            <MenuFlyout>
+                                <MenuItem Header="Clients / Projects" Command="{Binding OpenClientsProjectsCommand}"/>
+                                <MenuItem Header="Import Toggl CSV..." Command="{Binding ImportCsvCommand}"/>
+                                <MenuItem Header="Export CSV" Command="{Binding ExportCsvCommand}"/>
+                                <MenuItem Header="Refresh" Command="{Binding RefreshNowCommand}"/>
+                                <Separator/>
+                                <MenuItem Header="Settings" Command="{Binding OpenSettingsCommand}"/>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </Grid>
+
+                <!-- Row 1: filters wrap when the window gets narrow -->
+                <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,6,0,0" ItemSpacing="6" LineSpacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <ComboBox ItemsSource="{Binding FilterClients}"
+                                  SelectedItem="{Binding FilterClient}"
+                                  PlaceholderText="All clients"
+                                  MinWidth="140">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button Content="✕" ToolTip.Tip="Clear client filter"
+                                Command="{Binding ClearClientFilterCommand}"
+                                Padding="6,2"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <ComboBox ItemsSource="{Binding FilterProjects}"
+                                  SelectedItem="{Binding FilterProject}"
+                                  PlaceholderText="All projects"
+                                  MinWidth="140">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Background="{Binding Color}" Width="8" Height="8" CornerRadius="4" Margin="0,0,6,0"/>
+                                        <TextBlock Text="{Binding Name}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button Content="✕" ToolTip.Tip="Clear project filter"
+                                Command="{Binding ClearProjectFilterCommand}"
+                                Padding="6,2"/>
+                    </StackPanel>
+                    <ComboBox ItemsSource="{Binding DateRangePresets}"
+                              SelectedItem="{Binding DateRange}"
+                              MinWidth="120">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Converter={StaticResource DateRangeName}}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </WrapPanel>
+            </Grid>
+        </Border>
+
+        <!-- Entry list -->
+        <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding DayGroups}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:DayGroupViewModel">
+                        <StackPanel>
+                            <Border Classes="dayHeader">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <ToggleButton Grid.Column="0"
+                                                  IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                                                  Content="▼"
+                                                  Padding="2,0"
+                                                  Margin="0,0,8,0"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Header}" FontWeight="Bold"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding TotalText}" Foreground="#BBBBBB"/>
+                                </Grid>
+                            </Border>
+                            <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding IsExpanded}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="vm:EntryRowViewModel">
+                                        <StackPanel>
+                                            <Border Classes="row"
+                                                    Tapped="OnRowTapped">
+                                                <Grid ColumnDefinitions="32,120,*,200,80,Auto">
+
+                                                    <!-- Count badge: clickable to expand when cumulated -->
+                                                    <Button Grid.Column="0"
+                                                            Classes="countBadge"
+                                                            Content="{Binding Count}"
+                                                            IsVisible="{Binding ShowCount}"
+                                                            Click="OnCountBadgeClick"
+                                                            ToolTip.Tip="Show individual segments"
+                                                            VerticalAlignment="Center"/>
+
+                                                    <!-- Ticket # cell with hover copy; fixed width so description aligns across rows -->
+                                                    <Grid Grid.Column="1" ColumnDefinitions="*,Auto" Margin="6,0,6,0">
+                                                        <TextBlock Grid.Column="0"
+                                                                   Text="{Binding TicketNumber}"
+                                                                   FontWeight="Bold"
+                                                                   VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis"/>
+                                                        <Button Grid.Column="1"
+                                                                Classes="hoverCopy"
+                                                                Content="📋"
+                                                                IsVisible="{Binding HasTicket}"
+                                                                Click="OnCopyTicket"
+                                                                ToolTip.Tip="Copy ticket"/>
+                                                    </Grid>
+
+                                                    <!-- Description with hover copy -->
+                                                    <Grid Grid.Column="2" ColumnDefinitions="*,Auto">
+                                                        <TextBlock Grid.Column="0"
+                                                                   Text="{Binding Description}"
+                                                                   VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis"/>
+                                                        <Button Grid.Column="1"
+                                                                Classes="hoverCopy"
+                                                                Content="📋"
+                                                                IsVisible="{Binding HasDescription}"
+                                                                Click="OnCopyDescription"
+                                                                ToolTip.Tip="Copy description"/>
+                                                    </Grid>
+
+                                                    <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                        <Border Background="{Binding ProjectColor}" Width="8" Height="8" CornerRadius="4" Margin="0,0,6,0"/>
+                                                        <TextBlock Text="{Binding ProjectName}"/>
+                                                        <TextBlock Text=" • " Foreground="#777"/>
+                                                        <TextBlock Text="{Binding ClientName}" Foreground="#999"/>
+                                                    </StackPanel>
+
+                                                    <TextBlock Grid.Column="4"
+                                                               Text="{Binding TotalText}"
+                                                               FontFamily="Consolas"
+                                                               HorizontalAlignment="Right"
+                                                               VerticalAlignment="Center"
+                                                               Margin="8,0,0,0"/>
+
+                                                    <Button Grid.Column="5"
+                                                            Classes="hoverPlay"
+                                                            Content="▶"
+                                                            Padding="8,4"
+                                                            Margin="8,0,0,0"
+                                                            VerticalAlignment="Center"
+                                                            Click="OnPlayRow"
+                                                            ToolTip.Tip="Restart this entry"/>
+                                                </Grid>
+                                            </Border>
+
+                                            <!-- Segments (shown when expanded) -->
+                                            <ItemsControl ItemsSource="{Binding Segments}" IsVisible="{Binding IsExpanded}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="vm:SegmentViewModel">
+                                                        <Border Background="#151515" Padding="46,4,12,4" BorderBrush="#2C2C2C" BorderThickness="0,0,0,1"
+                                                                Cursor="Hand" Tapped="OnSegmentTapped">
+                                                            <Grid ColumnDefinitions="*,100,Auto">
+                                                                <TextBlock Grid.Column="0" Text="{Binding RangeText}" Foreground="#999"/>
+                                                                <TextBlock Grid.Column="1" Text="{Binding DurationText}" FontFamily="Consolas" HorizontalAlignment="Right" Foreground="#BBB"/>
+                                                                <Button Grid.Column="2" Content="🗑" Margin="8,0,0,0"
+                                                                        Click="OnDeleteSegment"
+                                                                        ToolTip.Tip="Delete this segment"/>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

@@ -1,0 +1,23 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TimeTrack.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="420" d:DesignHeight="220"
+        x:Class="TimeTrack.Views.IdlePromptWindow"
+        x:DataType="vm:IdlePromptViewModel"
+        Width="440" Height="230"
+        Title="You were away">
+
+    <StackPanel Margin="18" Spacing="10">
+        <TextBlock Text="You were idle while a timer was running." FontWeight="Bold" FontSize="14"/>
+        <TextBlock Text="{Binding IdleText}"/>
+        <TextBlock Text="{Binding StartedAtText}" Foreground="#999"/>
+
+        <StackPanel Orientation="Vertical" Spacing="6" Margin="0,12,0,0">
+            <Button Content="Discard idle time (stop)" Click="OnDiscard" HorizontalAlignment="Stretch"/>
+            <Button Content="Discard idle and continue" Click="OnDiscardAndContinue" HorizontalAlignment="Stretch"/>
+            <Button Content="Keep idle time" Click="OnKeep" HorizontalAlignment="Stretch"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

@@ -1,0 +1,82 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TimeTrack.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="620" d:DesignHeight="420"
+        x:Class="TimeTrack.Views.EntryEditWindow"
+        x:DataType="vm:EntryEditViewModel"
+        Width="680" Height="460"
+        MinWidth="520" MinHeight="360"
+        WindowStartupLocation="CenterOwner"
+        Title="Edit entry">
+
+    <Window.Styles>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="#3DB371"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Padding" Value="16,6"/>
+        </Style>
+        <Style Selector="Button.danger">
+            <Setter Property="Background" Value="#E03D3D"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Padding" Value="12,6"/>
+        </Style>
+    </Window.Styles>
+
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Padding="16,10" Background="#1A1A1A">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                <Button Grid.Column="0" Classes="danger" Content="Delete" Command="{Binding DeleteCommand}"/>
+                <Button Grid.Column="2" Content="Cancel" Command="{Binding CancelCommand}"/>
+                <Button Grid.Column="3" Classes="primary" Content="Save"
+                        IsDefault="True" Command="{Binding SaveCommand}" Margin="6,0,0,0"/>
+            </Grid>
+        </Border>
+
+        <StackPanel Margin="16" Spacing="8">
+            <TextBlock Text="Ticket #"/>
+            <TextBox Text="{Binding TicketNumber}"/>
+            <TextBlock Text="Description"/>
+            <TextBox Text="{Binding Description}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60"/>
+            <TextBlock Text="Project"/>
+            <ComboBox ItemsSource="{Binding ProjectItems}"
+                      SelectedItem="{Binding SelectedProjectItem}"
+                      HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate DataType="vm:ProjectPickItem">
+                        <Grid>
+                            <TextBlock Text="{Binding Display}"
+                                       FontWeight="Bold"
+                                       Foreground="#888"
+                                       FontSize="11"
+                                       IsVisible="{Binding IsHeader}"/>
+                            <StackPanel Orientation="Horizontal" IsVisible="{Binding !IsHeader}" Margin="8,0,0,0">
+                                <Border Background="{Binding Color}" Width="10" Height="10" CornerRadius="5" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding Display}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+
+            <Grid ColumnDefinitions="*,*" Margin="0,6,0,0">
+                <StackPanel Grid.Column="0" Spacing="4">
+                    <TextBlock Text="Start" FontWeight="Bold"/>
+                    <TextBlock Text="Date" Foreground="#999" FontSize="11"/>
+                    <DatePicker SelectedDate="{Binding StartDate}" HorizontalAlignment="Stretch"/>
+                    <TextBlock Text="Time" Foreground="#999" FontSize="11" Margin="0,4,0,0"/>
+                    <TimePicker SelectedTime="{Binding StartTime}" HorizontalAlignment="Stretch"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="4" Margin="12,0,0,0">
+                    <TextBlock Text="End" FontWeight="Bold"/>
+                    <TextBlock Text="Date" Foreground="#999" FontSize="11"/>
+                    <DatePicker SelectedDate="{Binding EndDate}" HorizontalAlignment="Stretch"/>
+                    <TextBlock Text="Time" Foreground="#999" FontSize="11" Margin="0,4,0,0"/>
+                    <TimePicker SelectedTime="{Binding EndTime}" HorizontalAlignment="Stretch"/>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </DockPanel>
+</Window>

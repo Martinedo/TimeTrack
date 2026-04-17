@@ -1,0 +1,24 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="480" d:DesignHeight="320"
+        x:Class="TimeTrack.Views.MessageWindow"
+        x:DataType="x:String"
+        Width="520" Height="360"
+        MinWidth="360" MinHeight="200"
+        WindowStartupLocation="CenterOwner"
+        Title="Import result">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Padding="12,8" Background="#1A1A1A">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="OK" IsDefault="True" Click="OnOk"/>
+            </StackPanel>
+        </Border>
+        <ScrollViewer Padding="12">
+            <SelectableTextBlock Text="{Binding}"
+                                 TextWrapping="Wrap"
+                                 FontFamily="Consolas"/>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

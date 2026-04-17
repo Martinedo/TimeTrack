@@ -1,0 +1,66 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TimeTrack.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="560" d:DesignHeight="560"
+        x:Class="TimeTrack.Views.SettingsWindow"
+        x:DataType="vm:SettingsViewModel"
+        Width="600" Height="600"
+        MinWidth="480" MinHeight="360"
+        WindowStartupLocation="CenterOwner"
+        Title="Settings">
+
+    <Window.Styles>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="#3DB371"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Padding" Value="16,6"/>
+        </Style>
+    </Window.Styles>
+
+    <DockPanel>
+        <!-- Action bar pinned to bottom -->
+        <Border DockPanel.Dock="Bottom" Background="#1A1A1A" Padding="16,10">
+            <Grid ColumnDefinitions="*,Auto,Auto">
+                <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" VerticalAlignment="Center" Foreground="#999"/>
+                <Button Grid.Column="1" Content="Close" Click="OnCloseClicked"/>
+                <Button Grid.Column="2" Classes="primary" Content="Save" IsDefault="True"
+                        Command="{Binding SaveCommand}" Margin="6,0,0,0"/>
+            </Grid>
+        </Border>
+
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="16" Spacing="10">
+                <TextBlock Text="Backups" FontWeight="Bold" FontSize="14"/>
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="Folder:" Width="120" VerticalAlignment="Center"/>
+                    <TextBox Text="{Binding BackupFolder}" Width="300"/>
+                    <Button Content="Browse..." Click="OnBrowseBackupFolder"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="Retention (keep N):" Width="120" VerticalAlignment="Center"/>
+                    <NumericUpDown Value="{Binding BackupRetention}" Minimum="1" Maximum="1000" Width="120"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Button Content="Back up now" Command="{Binding BackupNowCommand}"/>
+                </StackPanel>
+
+                <Separator Margin="0,8"/>
+
+                <TextBlock Text="Idle detection" FontWeight="Bold" FontSize="14"/>
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="Threshold (minutes):" Width="160" VerticalAlignment="Center"/>
+                    <NumericUpDown Value="{Binding IdleThresholdMinutes}" Minimum="1" Maximum="120" Width="120"/>
+                </StackPanel>
+
+                <Separator Margin="0,8"/>
+
+                <TextBlock Text="Windows" FontWeight="Bold" FontSize="14"/>
+                <CheckBox Content="Start with Windows" IsChecked="{Binding StartWithWindows}"/>
+                <CheckBox Content="Close to tray (instead of quit)" IsChecked="{Binding CloseToTray}"/>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
