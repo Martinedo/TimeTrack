@@ -49,6 +49,7 @@ public class TimeTrackDb : DbContext
             e.Ignore(x => x.DurationSeconds);
             e.Property(x => x.TicketNumber).HasMaxLength(200);
             e.Property(x => x.Description).HasMaxLength(1000);
+            e.Property(x => x.Tag).IsRequired().HasMaxLength(200).HasDefaultValue(string.Empty);
             e.HasOne(x => x.Project)
                 .WithMany()
                 .HasForeignKey(x => x.ProjectId)

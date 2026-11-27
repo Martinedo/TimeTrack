@@ -103,6 +103,13 @@ namespace TimeTrack.Data.Migrations
                     b.Property<DateTime>("StartTimeUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Tag")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("");
+
                     b.Property<string>("TicketNumber")
                         .IsRequired()
                         .HasMaxLength(200)

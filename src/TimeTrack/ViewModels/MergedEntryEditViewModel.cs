@@ -18,6 +18,7 @@ public partial class MergedEntryEditViewModel : ViewModelBase
 {
     [ObservableProperty] private string _ticketNumber = string.Empty;
     [ObservableProperty] private string _description = string.Empty;
+    [ObservableProperty] private string _tag = string.Empty;
     [ObservableProperty] private Project? _selectedProject;
     [ObservableProperty] private ProjectPickItem? _selectedProjectItem;
 
@@ -37,6 +38,7 @@ public partial class MergedEntryEditViewModel : ViewModelBase
 
         TicketNumber = row.TicketNumber;
         Description = row.Description;
+        Tag = row.Tag;
         var current = ProjectItems.FirstOrDefault(i => !i.IsHeader && i.Project?.Id == row.ProjectId);
         SelectedProjectItem = current;
         SelectedProject = current?.Project;
@@ -63,7 +65,7 @@ public partial class MergedEntryEditViewModel : ViewModelBase
         if (SelectedProject == null) return;
         foreach (var id in _entryIds)
             EntryRepository.UpdateEntryFields(id, TicketNumber ?? string.Empty,
-                Description ?? string.Empty, SelectedProject.Id);
+                Description ?? string.Empty, SelectedProject.Id, Tag ?? string.Empty);
         CloseAction?.Invoke();
     }
 

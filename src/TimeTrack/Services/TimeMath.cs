@@ -22,6 +22,17 @@ public static class TimeMath
 
     public static DateTime UtcNow() => DateTime.UtcNow;
 
+    /// <summary>
+    /// Decimal hours rounded to the nearest quarter hour, with a comma separator:
+    /// 03:00:00 → "3", 00:30:00 → "0,5", 00:15:00 → "0,25", 01:20:00 → "1,25".
+    /// </summary>
+    public static string FormatQuarterHours(TimeSpan t)
+    {
+        if (t.TotalSeconds < 0) t = TimeSpan.Zero;
+        var quarters = Math.Round(t.TotalHours * 4, MidpointRounding.AwayFromZero) / 4;
+        return quarters.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
+    }
+
     public static string FormatHms(TimeSpan t)
     {
         if (t.TotalSeconds < 0) t = TimeSpan.Zero;

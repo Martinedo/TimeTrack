@@ -12,6 +12,7 @@ public partial class EntryEditViewModel : ViewModelBase
 {
     [ObservableProperty] private string _ticketNumber = string.Empty;
     [ObservableProperty] private string _description = string.Empty;
+    [ObservableProperty] private string _tag = string.Empty;
     [ObservableProperty] private Project? _selectedProject;
     [ObservableProperty] private ProjectPickItem? _selectedProjectItem;
     [ObservableProperty] private DateTimeOffset _startDate;
@@ -34,6 +35,7 @@ public partial class EntryEditViewModel : ViewModelBase
 
         TicketNumber = row.TicketNumber;
         Description = row.Description;
+        Tag = row.Tag;
         var current = ProjectItems.FirstOrDefault(i => !i.IsHeader && i.Project?.Id == row.ProjectId);
         SelectedProjectItem = current;
         SelectedProject = current?.Project;
@@ -65,7 +67,7 @@ public partial class EntryEditViewModel : ViewModelBase
         if (SelectedProject == null) return;
         var startLocal = DateTime.SpecifyKind(StartDate.LocalDateTime.Date + StartTime, DateTimeKind.Local);
         var endLocal = DateTime.SpecifyKind(EndDate.LocalDateTime.Date + EndTime, DateTimeKind.Local);
-        EntryRepository.UpdateEntry(_entryId, TicketNumber, Description, SelectedProject.Id,
+        EntryRepository.UpdateEntry(_entryId, TicketNumber, Description, SelectedProject.Id, Tag,
             startLocal.ToUniversalTime(), endLocal.ToUniversalTime());
         CloseAction?.Invoke();
     }

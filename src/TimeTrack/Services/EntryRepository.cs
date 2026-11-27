@@ -37,7 +37,7 @@ public static class EntryRepository
     }
 
     public static int AddEntry(string ticket, string description, int projectId,
-        DateTime startUtc, DateTime endUtc)
+        DateTime startUtc, DateTime endUtc, string tag = "")
     {
         using var db = new TimeTrackDb();
         var now = DateTime.UtcNow;
@@ -45,6 +45,7 @@ public static class EntryRepository
         {
             TicketNumber = ticket ?? string.Empty,
             Description = description ?? string.Empty,
+            Tag = tag ?? string.Empty,
             ProjectId = projectId,
             StartTimeUtc = startUtc,
             EndTimeUtc = endUtc,
@@ -133,25 +134,27 @@ public static class EntryRepository
             .ToList();
     }
 
-    public static void UpdateEntryFields(int id, string ticket, string description, int projectId)
+    public static void UpdateEntryFields(int id, string ticket, string description, int projectId, string tag)
     {
         using var db = new TimeTrackDb();
         var e = db.TimeEntries.FirstOrDefault(x => x.Id == id);
         if (e == null) return;
         e.TicketNumber = ticket ?? string.Empty;
         e.Description = description ?? string.Empty;
+        e.Tag = tag ?? string.Empty;
         e.ProjectId = projectId;
         e.UpdatedAtUtc = DateTime.UtcNow;
         db.SaveChanges();
     }
 
-    public static void UpdateEntry(int id, string ticket, string description, int projectId, DateTime startUtc, DateTime endUtc)
+    public static void UpdateEntry(int id, string ticket, string description, int projectId, string tag, DateTime startUtc, DateTime endUtc)
     {
         using var db = new TimeTrackDb();
         var e = db.TimeEntries.FirstOrDefault(x => x.Id == id);
         if (e == null) return;
         e.TicketNumber = ticket ?? string.Empty;
         e.Description = description ?? string.Empty;
+        e.Tag = tag ?? string.Empty;
         e.ProjectId = projectId;
         e.StartTimeUtc = startUtc;
         e.EndTimeUtc = endUtc;
@@ -178,12 +181,13 @@ public static class EntryRepository
         var rows = db.TimeEntries
             .AsNoTracking()
             .Where(e => e.EndTimeUtc != null)
-            .GroupBy(e => new { e.TicketNumber, e.Description, e.ProjectId })
+            .GroupBy(e => new { e.TicketNumber, e.Description, e.ProjectId, e.Tag })
             .Select(g => new AutocompleteSuggestion
             {
                 TicketNumber = g.Key.TicketNumber ?? string.Empty,
                 Description = g.Key.Description ?? string.Empty,
                 ProjectId = g.Key.ProjectId,
+                Tag = g.Key.Tag ?? string.Empty,
                 LastUsedUtc = g.Max(e => e.StartTimeUtc),
                 Frequency = g.Count(),
             })
@@ -200,6 +204,7 @@ public class AutocompleteSuggestion
     public string TicketNumber { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public int ProjectId { get; set; }
+    public string Tag { get; set; } = string.Empty;
     public DateTime LastUsedUtc { get; set; }
     public int Frequency { get; set; }
 }

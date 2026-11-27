@@ -75,6 +75,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty] private string _ticketNumber = string.Empty;
     [ObservableProperty] private string _description = string.Empty;
+    [ObservableProperty] private string _tag = string.Empty;
     [ObservableProperty] private Project? _selectedProject;
     [ObservableProperty] private string _timerText = "00:00:00";
     [ObservableProperty] private bool _isRunning;
@@ -174,6 +175,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             TicketNumber = t.TicketNumber;
             Description = t.Description;
+            Tag = t.Tag;
             if (t.ProjectId is int pid)
                 SelectedProject = AllProjects.FirstOrDefault(p => p.Id == pid);
             IsRunning = true;
@@ -220,6 +222,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 IdleDuration = idle,
                 RunningTicket = _services.Timer.TicketNumber,
                 RunningDescription = _services.Timer.Description,
+                RunningTag = _services.Timer.Tag,
                 RunningProjectId = _services.Timer.ProjectId ?? 0,
             };
             _idlePromptShown = true;
@@ -241,7 +244,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 break;
             case IdleDecision.DiscardAndContinue:
                 t.Stop(ctx.IdleStartedUtc);
-                t.Start(ctx.RunningTicket, ctx.RunningDescription, ctx.RunningProjectId);
+                t.Start(ctx.RunningTicket, ctx.RunningDescription, ctx.RunningProjectId, ctx.RunningTag);
                 TicketNumber = ctx.RunningTicket;
                 Description = ctx.RunningDescription;
                 SelectedProject = AllProjects.FirstOrDefault(p => p.Id == ctx.RunningProjectId);
@@ -276,12 +279,13 @@ public partial class MainWindowViewModel : ViewModelBase
             _services.Timer.Stop();
             TicketNumber = string.Empty;
             Description = string.Empty;
+            Tag = string.Empty;
             _services.Backup.NoteChange();
         }
         else
         {
             if (SelectedProject == null) return;
-            _services.Timer.Start(TicketNumber, Description, SelectedProject.Id);
+            _services.Timer.Start(TicketNumber, Description, SelectedProject.Id, Tag);
             _services.Backup.NoteChange();
         }
         RefreshEntries();
@@ -291,13 +295,14 @@ public partial class MainWindowViewModel : ViewModelBase
     private void ApplySuggestion(AutocompleteSuggestion? s)
     {
         if (s == null) return;
+        Tag = s.Tag;
         TicketNumber = s.TicketNumber;
         Description = s.Description;
         var p = AllProjects.FirstOrDefault(x => x.Id == s.ProjectId);
         if (p != null) SelectedProject = p;
         if (!_services.Timer.IsRunning && SelectedProject != null)
         {
-            _services.Timer.Start(TicketNumber, Description, SelectedProject.Id);
+            _services.Timer.Start(TicketNumber, Description, SelectedProject.Id, Tag);
             _services.Backup.NoteChange();
             RefreshEntries();
         }
@@ -307,6 +312,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private void ReplayRow(EntryRowViewModel row)
     {
         if (row == null) return;
+        Tag = row.Tag;
         TicketNumber = row.TicketNumber;
         Description = row.Description;
         var p = AllProjects.FirstOrDefault(x => x.Id == row.ProjectId);
@@ -314,7 +320,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (_services.Timer.IsRunning) _services.Timer.Stop();
         if (SelectedProject != null)
         {
-            _services.Timer.Start(TicketNumber, Description, SelectedProject.Id);
+            _services.Timer.Start(TicketNumber, Description, SelectedProject.Id, Tag);
             _services.Backup.NoteChange();
             RefreshEntries();
         }
@@ -423,7 +429,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         var file = Path.Combine(folder, $"timetrack_export_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.csv");
         var sb = new StringBuilder();
-        sb.AppendLine("start_local,end_local,duration_seconds,client,project,ticket,description");
+        sb.AppendLine("start_local,end_local,duration_seconds,client,project,ticket,description,tag");
         foreach (var e in rows)
         {
             var sl = e.StartTimeUtc.ToLocal();
@@ -436,7 +442,8 @@ public partial class MainWindowViewModel : ViewModelBase
             sb.Append(CsvEscape(client)).Append(',');
             sb.Append(CsvEscape(project)).Append(',');
             sb.Append(CsvEscape(e.TicketNumber)).Append(',');
-            sb.Append(CsvEscape(e.Description));
+            sb.Append(CsvEscape(e.Description)).Append(',');
+            sb.Append(CsvEscape(e.Tag));
             sb.AppendLine();
         }
         File.WriteAllText(file, sb.ToString(), Encoding.UTF8);
@@ -463,17 +470,22 @@ public partial class MainWindowViewModel : ViewModelBase
     partial void OnTicketNumberChanged(string value)
     {
         if (_services.Timer.IsRunning && SelectedProject != null)
-            _services.Timer.UpdateRunning(value, Description, SelectedProject.Id);
+            _services.Timer.UpdateRunning(value, Description, SelectedProject.Id, Tag);
     }
     partial void OnDescriptionChanged(string value)
     {
         if (_services.Timer.IsRunning && SelectedProject != null)
-            _services.Timer.UpdateRunning(TicketNumber, value, SelectedProject.Id);
+            _services.Timer.UpdateRunning(TicketNumber, value, SelectedProject.Id, Tag);
     }
     partial void OnSelectedProjectChanged(Project? value)
     {
         if (_services.Timer.IsRunning && value != null)
-            _services.Timer.UpdateRunning(TicketNumber, Description, value.Id);
+            _services.Timer.UpdateRunning(TicketNumber, Description, value.Id, Tag);
+    }
+    partial void OnTagChanged(string value)
+    {
+        if (_services.Timer.IsRunning && SelectedProject != null)
+            _services.Timer.UpdateRunning(TicketNumber, Description, SelectedProject.Id, value);
     }
 
     // -------------------------------------------------------------------
@@ -572,6 +584,7 @@ public partial class MainWindowViewModel : ViewModelBase
                     {
                         Ticket = s.Entry.TicketNumber ?? string.Empty,
                         Desc = s.Entry.Description ?? string.Empty,
+                        Tag = s.Entry.Tag ?? string.Empty,
                         s.Entry.ProjectId,
                     })
                     .Select(rg =>
@@ -584,6 +597,7 @@ public partial class MainWindowViewModel : ViewModelBase
                         return new EntryRowViewModel(
                             rg.Key.Ticket,
                             rg.Key.Desc,
+                            rg.Key.Tag,
                             rg.Key.ProjectId,
                             first.Project?.Name ?? "(no project)",
                             first.Project?.Color ?? "#888888",
@@ -637,5 +651,6 @@ public class IdlePromptContext
     public TimeSpan IdleDuration { get; set; }
     public string RunningTicket { get; set; } = string.Empty;
     public string RunningDescription { get; set; } = string.Empty;
+    public string RunningTag { get; set; } = string.Empty;
     public int RunningProjectId { get; set; }
 }

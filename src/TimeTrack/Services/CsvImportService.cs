@@ -9,8 +9,8 @@ namespace TimeTrack.Services;
 
 /// <summary>
 /// Imports a Toggl Track CSV export into the local DB.
-/// Only the fields we support (client, project, description, ticket, start/end) are used;
-/// unsupported columns (User, Email, Task, Billable, Tags) are ignored.
+/// Only the fields we support (client, project, description, ticket, tags, start/end) are used;
+/// unsupported columns (User, Email, Task, Billable) are ignored.
 /// Missing clients/projects are created on the fly.
 /// If a description begins with a bare numeric token ("6695 ..."), that token is used as the ticket number.
 /// </summary>
@@ -59,6 +59,7 @@ public class CsvImportService
         int? iStartTime = idx.TryGetValue("start time", out var e2) ? e2 : null;
         int? iEndDate = idx.TryGetValue("end date", out var f) ? f : null;
         int? iEndTime = idx.TryGetValue("end time", out var g) ? g : null;
+        int? iTags = idx.TryGetValue("tags", out var h) ? h : null;
 
         if (iProject == null || iStartDate == null || iStartTime == null || iEndDate == null || iEndTime == null)
         {
@@ -78,6 +79,7 @@ public class CsvImportService
                 var clientName = SafeGet(row, iClient)?.Trim() ?? string.Empty;
                 var projectName = SafeGet(row, iProject)?.Trim() ?? string.Empty;
                 var description = SafeGet(row, iDesc)?.Trim() ?? string.Empty;
+                var tag = NormalizeTags(SafeGet(row, iTags));
                 var sd = SafeGet(row, iStartDate)?.Trim() ?? string.Empty;
                 var st = SafeGet(row, iStartTime)?.Trim() ?? string.Empty;
                 var ed = SafeGet(row, iEndDate)?.Trim() ?? string.Empty;
@@ -146,7 +148,7 @@ public class CsvImportService
                 var startUtc = DateTime.SpecifyKind(startLocal, DateTimeKind.Local).ToUniversalTime();
                 var endUtc = DateTime.SpecifyKind(endLocal, DateTimeKind.Local).ToUniversalTime();
 
-                EntryRepository.AddEntry(ticket, descNoTicket, projectId, startUtc, endUtc);
+                EntryRepository.AddEntry(ticket, descNoTicket, projectId, startUtc, endUtc, tag);
                 res.Imported++;
             }
             catch (Exception ex)
@@ -159,13 +161,23 @@ public class CsvImportService
         return res;
     }
 
-    private static readonly Regex TicketRegex = new(@"^\s*(\d+)\s+(.*)$", RegexOptions.Compiled);
+    // Either a known JIRA key (I3B-1547, I3MIO-123, MAC-123) or a plain number, followed by whitespace/end.
+    private static readonly Regex TicketRegex = new(
+        @"^\s*((?:I3B|I3MIO|MAC)-\d+|\d+)(?:\s+(.*))?$",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Singleline);
+
+    /// <summary>Trims each comma-separated tag and drops empties: " a ,b,, " becomes "a, b".</summary>
+    internal static string NormalizeTags(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+        return string.Join(", ", raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    }
 
     internal static (string ticket, string description) ExtractTicket(string description)
     {
         if (string.IsNullOrEmpty(description)) return (string.Empty, string.Empty);
         var m = TicketRegex.Match(description);
-        if (m.Success) return (m.Groups[1].Value, m.Groups[2].Value.Trim());
+        if (m.Success) return (m.Groups[1].Value.ToUpperInvariant(), m.Groups[2].Value.Trim());
         return (string.Empty, description);
     }
 

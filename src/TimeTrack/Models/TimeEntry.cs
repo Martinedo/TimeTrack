@@ -9,6 +9,9 @@ public class TimeEntry
     public string TicketNumber { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
 
+    /// <summary>Comma-separated tags (as exported by Toggl), e.g. "billable, review". Empty when none.</summary>
+    public string Tag { get; set; } = string.Empty;
+
     public int ProjectId { get; set; }
     public Project? Project { get; set; }
 

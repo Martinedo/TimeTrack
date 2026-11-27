@@ -17,6 +17,7 @@ public class TimerService
     public DateTime? StartedAtUtc { get; private set; }
     public string TicketNumber { get; private set; } = string.Empty;
     public string Description { get; private set; } = string.Empty;
+    public string Tag { get; private set; } = string.Empty;
     public int? ProjectId { get; private set; }
 
     /// <summary>Raised whenever the running state or its editable fields change.</summary>
@@ -43,12 +44,13 @@ public class TimerService
             StartedAtUtc = DateTime.SpecifyKind(running.StartTimeUtc, DateTimeKind.Utc);
             TicketNumber = running.TicketNumber ?? string.Empty;
             Description = running.Description ?? string.Empty;
+            Tag = running.Tag ?? string.Empty;
             ProjectId = running.ProjectId;
             Changed?.Invoke();
         }
     }
 
-    public void Start(string ticket, string description, int projectId)
+    public void Start(string ticket, string description, int projectId, string tag = "")
     {
         if (IsRunning) return;
         var now = DateTime.UtcNow;
@@ -57,6 +59,7 @@ public class TimerService
         {
             TicketNumber = ticket ?? string.Empty,
             Description = description ?? string.Empty,
+            Tag = tag ?? string.Empty,
             ProjectId = projectId,
             StartTimeUtc = now,
             EndTimeUtc = null,
@@ -70,6 +73,7 @@ public class TimerService
         StartedAtUtc = now;
         TicketNumber = entry.TicketNumber;
         Description = entry.Description;
+        Tag = entry.Tag;
         ProjectId = entry.ProjectId;
         Changed?.Invoke();
     }
@@ -93,6 +97,7 @@ public class TimerService
         StartedAtUtc = null;
         TicketNumber = string.Empty;
         Description = string.Empty;
+        Tag = string.Empty;
         ProjectId = null;
         Changed?.Invoke();
         EntryCommitted?.Invoke(committedId);
@@ -114,7 +119,7 @@ public class TimerService
     }
 
     /// <summary>Update the editable fields of the running entry in place, without stopping.</summary>
-    public void UpdateRunning(string ticket, string description, int projectId)
+    public void UpdateRunning(string ticket, string description, int projectId, string tag)
     {
         if (RunningEntryId is not int id) return;
         using var db = new TimeTrackDb();
@@ -122,12 +127,14 @@ public class TimerService
         if (entry == null) return;
         entry.TicketNumber = ticket ?? string.Empty;
         entry.Description = description ?? string.Empty;
+        entry.Tag = tag ?? string.Empty;
         entry.ProjectId = projectId;
         entry.UpdatedAtUtc = DateTime.UtcNow;
         db.SaveChanges();
 
         TicketNumber = entry.TicketNumber;
         Description = entry.Description;
+        Tag = entry.Tag;
         ProjectId = entry.ProjectId;
         Changed?.Invoke();
     }
@@ -156,6 +163,7 @@ public class TimerService
         {
             TicketNumber = entry.TicketNumber,
             Description = entry.Description,
+            Tag = entry.Tag,
             ProjectId = entry.ProjectId,
             StartTimeUtc = nextMidnightUtc,
             EndTimeUtc = null,

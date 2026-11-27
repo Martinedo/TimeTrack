@@ -12,6 +12,7 @@ public class EntryRowViewModel : ViewModelBase
 {
     public string TicketNumber { get; }
     public string Description { get; }
+    public string Tag { get; }
     public int ProjectId { get; }
     public string ProjectName { get; }
     public string ProjectColor { get; }
@@ -22,11 +23,13 @@ public class EntryRowViewModel : ViewModelBase
 
     public TimeSpan Total { get; }
     public string TotalText => TimeMath.FormatHms(Total);
+    public string HoursText => TimeMath.FormatQuarterHours(Total);
 
     public int Count => Segments.Count;
     public bool ShowCount => Count > 1;
 
     public bool HasTicket => !string.IsNullOrEmpty(TicketNumber);
+    public bool HasTag => !string.IsNullOrEmpty(Tag);
     public bool HasDescription => !string.IsNullOrEmpty(Description);
 
     private bool _isExpanded;
@@ -39,6 +42,7 @@ public class EntryRowViewModel : ViewModelBase
     public EntryRowViewModel(
         string ticketNumber,
         string description,
+        string tag,
         int projectId,
         string projectName,
         string projectColor,
@@ -47,6 +51,7 @@ public class EntryRowViewModel : ViewModelBase
     {
         TicketNumber = ticketNumber;
         Description = description;
+        Tag = tag;
         ProjectId = projectId;
         ProjectName = projectName;
         ProjectColor = projectColor;

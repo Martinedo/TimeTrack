@@ -47,6 +47,8 @@
             <TextBox Text="{Binding TicketNumber}"/>
             <TextBlock Text="Description"/>
             <TextBox Text="{Binding Description}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60"/>
+            <TextBlock Text="Tag"/>
+            <TextBox Text="{Binding Tag}"/>
             <TextBlock Text="Project"/>
             <ComboBox ItemsSource="{Binding ProjectItems}"
                       SelectedItem="{Binding SelectedProjectItem}"
