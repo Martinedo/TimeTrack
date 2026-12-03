@@ -13,6 +13,7 @@ namespace TimeTrack.Views;
 public partial class MainWindow : Window
 {
     private bool _reallyClose;
+    private bool _handlersAttached;
 
     public MainWindow()
     {
@@ -28,8 +29,11 @@ public partial class MainWindow : Window
 
     private void OnOpened(object? sender, EventArgs e)
     {
-        if (DataContext is MainWindowViewModel vm)
+        // Opened fires on every Show() (e.g. restoring from the tray), so wire the
+        // view-model events only once; otherwise each dialog opens N times.
+        if (!_handlersAttached && DataContext is MainWindowViewModel vm)
         {
+            _handlersAttached = true;
             vm.RequestOpenClientsProjects += async () =>
             {
                 await new ClientsProjectsWindow { DataContext = new ClientsProjectsViewModel() }.ShowDialog(this);

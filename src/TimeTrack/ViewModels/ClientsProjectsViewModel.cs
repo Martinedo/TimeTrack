@@ -103,6 +103,19 @@ public partial class ClientsProjectsViewModel : ViewModelBase
         Reload();
     }
 
+    /// <summary>Makes the selected project the default for new entries, or clears it if it already is.</summary>
+    [RelayCommand]
+    private void ToggleDefaultProject()
+    {
+        if (SelectedProject == null) return;
+        var makeDefault = !SelectedProject.IsDefault;
+        EntryRepository.SetDefaultProject(makeDefault ? SelectedProject.Id : null);
+        StatusMessage = makeDefault
+            ? $"\"{SelectedProject.Name}\" is now the default project."
+            : "No default project set.";
+        Reload();
+    }
+
     [RelayCommand]
     private void ToggleProjectArchive()
     {

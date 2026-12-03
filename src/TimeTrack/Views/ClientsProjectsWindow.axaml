@@ -104,6 +104,8 @@
                                 <TextBlock Text="{Binding Name}"/>
                                 <TextBlock Text=" — " Foreground="#777"/>
                                 <TextBlock Text="{Binding Client.Name}" Foreground="#999"/>
+                                <TextBlock Text="  ★ default" Foreground="#E0A93D" FontWeight="Bold"
+                                           IsVisible="{Binding IsDefault}"/>
                             </StackPanel>
                             <TextBlock Grid.Column="2" Text="(archived)" Foreground="#999"
                                        IsVisible="{Binding Archived}"/>
@@ -141,6 +143,8 @@
                 <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,6,0,0">
                     <Button Content="Save" Command="{Binding SaveProjectCommand}"/>
                     <Button Content="Archive/Unarchive" Command="{Binding ToggleProjectArchiveCommand}"/>
+                    <Button Content="Set/Unset default" Command="{Binding ToggleDefaultProjectCommand}"
+                            ToolTip.Tip="The default project is preselected for every new time entry"/>
                 </StackPanel>
             </StackPanel>
         </StackPanel>

@@ -1,10 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
-using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using TimeTrack.Models;
 using TimeTrack.Services;
 
 namespace TimeTrack.ViewModels;
@@ -14,15 +11,8 @@ namespace TimeTrack.ViewModels;
 /// underlying segment so the row stays merged. Times are not editable here — open an individual
 /// segment for that.
 /// </summary>
-public partial class MergedEntryEditViewModel : ViewModelBase
+public partial class MergedEntryEditViewModel : EntryFieldsEditViewModel
 {
-    [ObservableProperty] private string _ticketNumber = string.Empty;
-    [ObservableProperty] private string _description = string.Empty;
-    [ObservableProperty] private string _tag = string.Empty;
-    [ObservableProperty] private Project? _selectedProject;
-    [ObservableProperty] private ProjectPickItem? _selectedProjectItem;
-
-    public ObservableCollection<ProjectPickItem> ProjectItems { get; } = new();
     public int SegmentCount { get; }
     public string SegmentCountText => $"Applies to {SegmentCount} merged segments";
     public string TotalText { get; }
@@ -31,32 +21,11 @@ public partial class MergedEntryEditViewModel : ViewModelBase
 
     private readonly List<int> _entryIds;
 
-    public MergedEntryEditViewModel(EntryRowViewModel row)
+    public MergedEntryEditViewModel(EntryRowViewModel row) : base(row)
     {
-        foreach (var item in ProjectPickItem.Build(EntryRepository.LoadAllProjects()))
-            ProjectItems.Add(item);
-
-        TicketNumber = row.TicketNumber;
-        Description = row.Description;
-        Tag = row.Tag;
-        var current = ProjectItems.FirstOrDefault(i => !i.IsHeader && i.Project?.Id == row.ProjectId);
-        SelectedProjectItem = current;
-        SelectedProject = current?.Project;
-
         _entryIds = row.Segments.Select(s => s.EntryId).Distinct().ToList();
         SegmentCount = _entryIds.Count;
         TotalText = row.TotalText;
-    }
-
-    partial void OnSelectedProjectItemChanged(ProjectPickItem? value)
-    {
-        if (value == null) { SelectedProject = null; return; }
-        if (value.IsHeader)
-        {
-            SelectedProjectItem = ProjectItems.FirstOrDefault(i => !i.IsHeader && i.Project?.Id == SelectedProject?.Id);
-            return;
-        }
-        SelectedProject = value.Project;
     }
 
     [RelayCommand]

@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:TimeTrack.ViewModels"
         xmlns:svc="using:TimeTrack.Services"
+        xmlns:views="using:TimeTrack.Views"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="700"
@@ -103,7 +104,7 @@
 
         <!-- Top bar (always visible, responsive) -->
         <Border Classes="topBar" DockPanel.Dock="Top">
-            <Grid ColumnDefinitions="110,*,170,Auto,Auto">
+            <Grid ColumnDefinitions="110,*,120,170,Auto,Auto">
 
                 <AutoCompleteBox Grid.Column="0"
                                  PlaceholderText="Ticket #"
@@ -147,7 +148,19 @@
                     </AutoCompleteBox.ItemTemplate>
                 </AutoCompleteBox>
 
-                <ComboBox Grid.Column="2"
+                <AutoCompleteBox Grid.Column="2"
+                                 PlaceholderText="Tag"
+                                 Text="{Binding Tag}"
+                                 ItemsSource="{Binding TagSuggestions}"
+                                 FilterMode="Custom"
+                                 TextFilter="{x:Static views:TagCompletion.Filter}"
+                                 TextSelector="{x:Static views:TagCompletion.Selector}"
+                                 MinimumPrefixLength="1"
+                                 ToolTip.Tip="Tags, comma-separated"
+                                 VerticalAlignment="Center"
+                                 Margin="0,0,8,0"/>
+
+                <ComboBox Grid.Column="3"
                           ItemsSource="{Binding AllProjects}"
                           SelectedItem="{Binding SelectedProject}"
                           PlaceholderText="Project"
@@ -164,7 +177,7 @@
                 </ComboBox>
 
                 <!-- Timer text: click to edit running start time -->
-                <Button Grid.Column="3"
+                <Button Grid.Column="4"
                         Classes="timerText"
                         Content="{Binding TimerText}"
                         Click="OnEditRunningTimer"
@@ -172,7 +185,7 @@
                         VerticalAlignment="Center"
                         Margin="0,0,12,0"/>
 
-                <Button Grid.Column="4"
+                <Button Grid.Column="5"
                         Classes="round"
                         Classes.running="{Binding IsRunning}"
                         Classes.idle="{Binding !IsRunning}"

@@ -18,5 +18,9 @@
 
     <Application.Styles>
         <FluentTheme />
+        <!-- App icon for every window (title bar + taskbar). -->
+        <Style Selector="Window">
+            <Setter Property="Icon" Value="/Assets/timetrack.ico"/>
+        </Style>
     </Application.Styles>
 </Application>

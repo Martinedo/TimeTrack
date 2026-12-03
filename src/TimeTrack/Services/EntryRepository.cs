@@ -114,6 +114,15 @@ public static class EntryRepository
         db.SaveChanges();
     }
 
+    /// <summary>Marks one project as the default for new entries (clears the flag on all others). Pass null to clear.</summary>
+    public static void SetDefaultProject(int? projectId)
+    {
+        using var db = new TimeTrackDb();
+        foreach (var p in db.Projects)
+            p.IsDefault = projectId.HasValue && p.Id == projectId.Value;
+        db.SaveChanges();
+    }
+
     // --- Time entries ---
 
     /// <summary>
@@ -196,6 +205,29 @@ public static class EntryRepository
             .Take(limit)
             .ToList();
         return rows;
+    }
+
+    /// <summary>
+    /// Distinct individual tags used so far (the comma-separated Tag field is split), most
+    /// frequently used first. Used by the tag autocomplete.
+    /// </summary>
+    public static List<string> LoadDistinctTags()
+    {
+        using var db = new TimeTrackDb();
+        var raw = db.TimeEntries
+            .AsNoTracking()
+            .Where(e => e.Tag != "")
+            .GroupBy(e => e.Tag)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToList();
+        return raw
+            .SelectMany(r => r.Key.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(t => (Tag: t, r.Count)))
+            .GroupBy(x => x.Tag, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(g => g.Sum(x => x.Count))
+            .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First().Tag)
+            .ToList();
     }
 }
 

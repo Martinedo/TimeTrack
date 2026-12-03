@@ -1,6 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:TimeTrack.ViewModels"
+        xmlns:svc="using:TimeTrack.Services"
+        xmlns:views="using:TimeTrack.Views"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="360"
@@ -44,11 +46,50 @@
             </StackPanel>
 
             <TextBlock Text="Ticket #"/>
-            <TextBox Text="{Binding TicketNumber}"/>
+            <AutoCompleteBox Text="{Binding TicketNumber}"
+                             ItemsSource="{Binding Suggestions}"
+                             FilterMode="Contains"
+                             MinimumPrefixLength="1"
+                             ValueMemberBinding="{Binding TicketNumber}"
+                             SelectionChanged="OnSuggestionSelected"
+                             HorizontalAlignment="Stretch">
+                <AutoCompleteBox.ItemTemplate>
+                    <DataTemplate DataType="svc:AutocompleteSuggestion">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding TicketNumber}" FontWeight="Bold"
+                                       Foreground="#AAAAAA" Margin="0,0,8,0"/>
+                            <TextBlock Text="{Binding Description}"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </AutoCompleteBox.ItemTemplate>
+            </AutoCompleteBox>
             <TextBlock Text="Description"/>
-            <TextBox Text="{Binding Description}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60"/>
+            <AutoCompleteBox Text="{Binding Description}"
+                             ItemsSource="{Binding Suggestions}"
+                             FilterMode="Contains"
+                             MinimumPrefixLength="1"
+                             ValueMemberBinding="{Binding Description}"
+                             SelectionChanged="OnSuggestionSelected"
+                             HorizontalAlignment="Stretch">
+                <AutoCompleteBox.ItemTemplate>
+                    <DataTemplate DataType="svc:AutocompleteSuggestion">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding TicketNumber}" FontWeight="Bold"
+                                       Foreground="#AAAAAA" Margin="0,0,8,0"/>
+                            <TextBlock Text="{Binding Description}"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </AutoCompleteBox.ItemTemplate>
+            </AutoCompleteBox>
             <TextBlock Text="Tag"/>
-            <TextBox Text="{Binding Tag}"/>
+            <AutoCompleteBox Text="{Binding Tag}"
+                             ItemsSource="{Binding TagSuggestions}"
+                             FilterMode="Custom"
+                             TextFilter="{x:Static views:TagCompletion.Filter}"
+                             TextSelector="{x:Static views:TagCompletion.Selector}"
+                             MinimumPrefixLength="1"
+                             PlaceholderText="comma-separated, e.g. billable, review"
+                             HorizontalAlignment="Stretch"/>
             <TextBlock Text="Project"/>
             <ComboBox ItemsSource="{Binding ProjectItems}"
                       SelectedItem="{Binding SelectedProjectItem}"

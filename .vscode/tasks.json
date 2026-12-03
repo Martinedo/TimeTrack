@@ -33,6 +33,19 @@
             "problemMatcher": "$msCompile"
         },
         {
+            "label": "install",
+            "detail": "Publish and install/update TimeTrack in %LOCALAPPDATA%\\Programs\\TimeTrack (backs up DB first)",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy", "Bypass",
+                "-File", "${workspaceFolder}/scripts/install.ps1"
+            ],
+            "problemMatcher": "$msCompile",
+            "presentation": { "reveal": "always", "panel": "dedicated" }
+        },
+        {
             "label": "clean",
             "command": "dotnet",
             "type": "process",

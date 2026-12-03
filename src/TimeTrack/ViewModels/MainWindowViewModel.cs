@@ -84,6 +84,10 @@ public partial class MainWindowViewModel : ViewModelBase
     public ObservableCollection<Client> AllClients { get; } = new();
 
     public ObservableCollection<AutocompleteSuggestion> Suggestions { get; } = new();
+    public ObservableCollection<string> TagSuggestions { get; } = new();
+
+    /// <summary>The project flagged as default (falls back to the first active project).</summary>
+    private Project? DefaultProject => AllProjects.FirstOrDefault(p => p.IsDefault) ?? AllProjects.FirstOrDefault();
 
     // --- Summary strip / filters ---
 
@@ -138,6 +142,13 @@ public partial class MainWindowViewModel : ViewModelBase
 
     // -------------------------------------------------------------------
 
+    /// <summary>
+    /// True while the top-bar fields are being filled programmatically (startup restore, lookup
+    /// reload). Suppresses the "edit the running entry live" handlers, which would otherwise write
+    /// half-restored values back to the running entry.
+    /// </summary>
+    private bool _syncingFields;
+
     private void ReloadLookups()
     {
         var clients = EntryRepository.LoadAllClients(includeArchived: false);
@@ -157,8 +168,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
         ReloadSuggestions();
 
-        if (SelectedProject == null || !AllProjects.Contains(SelectedProject))
-            SelectedProject = AllProjects.FirstOrDefault();
+        // Lookups are fresh instances, so re-pick the selection by id. When the timer is idle and
+        // nothing usable is selected, preselect the default project for the next entry.
+        var keep = SelectedProject == null ? null : AllProjects.FirstOrDefault(p => p.Id == SelectedProject.Id);
+        _syncingFields = true;
+        try { SelectedProject = keep ?? DefaultProject; }
+        finally { _syncingFields = false; }
     }
 
     private void ReloadSuggestions()
@@ -166,6 +181,8 @@ public partial class MainWindowViewModel : ViewModelBase
         var list = EntryRepository.LoadSuggestions();
         Suggestions.Clear();
         foreach (var s in list) Suggestions.Add(s);
+        TagSuggestions.Clear();
+        foreach (var t in EntryRepository.LoadDistinctTags()) TagSuggestions.Add(t);
     }
 
     private void RestoreFromTimerState()
@@ -173,11 +190,16 @@ public partial class MainWindowViewModel : ViewModelBase
         var t = _services.Timer;
         if (t.IsRunning)
         {
-            TicketNumber = t.TicketNumber;
-            Description = t.Description;
-            Tag = t.Tag;
-            if (t.ProjectId is int pid)
-                SelectedProject = AllProjects.FirstOrDefault(p => p.Id == pid);
+            _syncingFields = true;
+            try
+            {
+                TicketNumber = t.TicketNumber;
+                Description = t.Description;
+                Tag = t.Tag;
+                if (t.ProjectId is int pid && AllProjects.FirstOrDefault(p => p.Id == pid) is { } running)
+                    SelectedProject = running;
+            }
+            finally { _syncingFields = false; }
             IsRunning = true;
             TimerText = TimeMath.FormatHms(t.Elapsed);
         }
@@ -280,7 +302,9 @@ public partial class MainWindowViewModel : ViewModelBase
             TicketNumber = string.Empty;
             Description = string.Empty;
             Tag = string.Empty;
+            SelectedProject = DefaultProject;
             _services.Backup.NoteChange();
+            ReloadSuggestions();
         }
         else
         {
@@ -469,22 +493,22 @@ public partial class MainWindowViewModel : ViewModelBase
     // If the user edits the fields while a timer is running, update the running entry live.
     partial void OnTicketNumberChanged(string value)
     {
-        if (_services.Timer.IsRunning && SelectedProject != null)
+        if (!_syncingFields && _services.Timer.IsRunning && SelectedProject != null)
             _services.Timer.UpdateRunning(value, Description, SelectedProject.Id, Tag);
     }
     partial void OnDescriptionChanged(string value)
     {
-        if (_services.Timer.IsRunning && SelectedProject != null)
+        if (!_syncingFields && _services.Timer.IsRunning && SelectedProject != null)
             _services.Timer.UpdateRunning(TicketNumber, value, SelectedProject.Id, Tag);
     }
     partial void OnSelectedProjectChanged(Project? value)
     {
-        if (_services.Timer.IsRunning && value != null)
+        if (!_syncingFields && _services.Timer.IsRunning && value != null)
             _services.Timer.UpdateRunning(TicketNumber, Description, value.Id, Tag);
     }
     partial void OnTagChanged(string value)
     {
-        if (_services.Timer.IsRunning && SelectedProject != null)
+        if (!_syncingFields && _services.Timer.IsRunning && SelectedProject != null)
             _services.Timer.UpdateRunning(TicketNumber, Description, SelectedProject.Id, value);
     }
 

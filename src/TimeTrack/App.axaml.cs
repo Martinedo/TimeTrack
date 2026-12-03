@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using Microsoft.EntityFrameworkCore;
 using TimeTrack.Data;
@@ -20,6 +21,11 @@ public partial class App : Application
     private MainWindow? _mainWindow;
     private MainWindowViewModel? _mainVm;
     private TrayIcon? _trayIcon;
+    private readonly WindowIcon _idleIcon = LoadIcon("timetrack.ico");
+    private readonly WindowIcon _runningIcon = LoadIcon("timetrack-running.ico");
+
+    private static WindowIcon LoadIcon(string file) =>
+        new(AssetLoader.Open(new Uri($"avares://TimeTrack/Assets/{file}")));
 
     public override void Initialize()
     {
@@ -92,9 +98,20 @@ public partial class App : Application
     {
         _trayIcon = new TrayIcon
         {
+            Icon = _idleIcon,
             ToolTipText = "TimeTrack",
             IsVisible = true,
         };
+        UpdateTrayState();
+        if (_mainVm != null)
+        {
+            _mainVm.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(MainWindowViewModel.IsRunning)
+                                   or nameof(MainWindowViewModel.TimerText))
+                    UpdateTrayState();
+            };
+        }
 
         var showHide = new NativeMenuItem("Show / Hide");
         showHide.Click += (_, _) => ToggleMainWindow();
@@ -111,6 +128,16 @@ public partial class App : Application
         _trayIcon.Menu = menu;
 
         _trayIcon.Clicked += (_, _) => ToggleMainWindow();
+    }
+
+    /// <summary>Green icon + elapsed time in the tooltip while a timer runs.</summary>
+    private void UpdateTrayState()
+    {
+        if (_trayIcon == null || _mainVm == null) return;
+        var running = _mainVm.IsRunning;
+        var icon = running ? _runningIcon : _idleIcon;
+        if (!ReferenceEquals(_trayIcon.Icon, icon)) _trayIcon.Icon = icon;
+        _trayIcon.ToolTipText = running ? $"TimeTrack – running {_mainVm.TimerText}" : "TimeTrack – stopped";
     }
 
     private void ToggleMainWindow()
