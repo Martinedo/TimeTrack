@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -238,24 +239,29 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private async void OnCopyTicket(object? sender, RoutedEventArgs e)
+    // Click on the ticket # or description copies it and flashes a "Copied" badge.
+    // An empty value isn't handled, so the tap falls through to the row (opens the editor).
+    private async void OnCopyTapped(object? sender, TappedEventArgs e)
     {
-        if (RowFor(sender) is { } row) await CopyAsync(row.TicketNumber);
+        if (sender is not Panel panel || RowFor(sender) is not { } row) return;
+        var text = panel.Tag as string == "ticket" ? row.TicketNumber : row.Description;
+        if (string.IsNullOrEmpty(text)) return;
         e.Handled = true;
+
+        if (!await CopyAsync(text)) return;
+        var badge = panel.Children.OfType<Border>().FirstOrDefault(b => b.Classes.Contains("copiedBadge"));
+        if (badge == null) return;
+        badge.Classes.Set("show", true);
+        await System.Threading.Tasks.Task.Delay(900);
+        badge.Classes.Set("show", false);
     }
 
-    private async void OnCopyDescription(object? sender, RoutedEventArgs e)
-    {
-        if (RowFor(sender) is { } row) await CopyAsync(row.Description);
-        e.Handled = true;
-    }
-
-    private async System.Threading.Tasks.Task CopyAsync(string text)
+    private async System.Threading.Tasks.Task<bool> CopyAsync(string text)
     {
         var cb = Clipboard;
-        if (cb == null || string.IsNullOrEmpty(text)) return;
-        try { await cb.SetTextAsync(text); }
-        catch { /* ignore */ }
+        if (cb == null) return false;
+        try { await cb.SetTextAsync(text); return true; }
+        catch { return false; }
     }
 
     private void OnDeleteSegment(object? sender, RoutedEventArgs e)

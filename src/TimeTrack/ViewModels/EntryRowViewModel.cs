@@ -31,6 +31,7 @@ public class EntryRowViewModel : ViewModelBase
     public bool HasTicket => !string.IsNullOrEmpty(TicketNumber);
     public bool HasTag => !string.IsNullOrEmpty(Tag);
     public bool HasDescription => !string.IsNullOrEmpty(Description);
+    public string? DescriptionTip => HasDescription ? Description : null;
 
     private bool _isExpanded;
     public bool IsExpanded

@@ -87,7 +87,8 @@
                              FilterMode="Custom"
                              TextFilter="{x:Static views:TagCompletion.Filter}"
                              TextSelector="{x:Static views:TagCompletion.Selector}"
-                             MinimumPrefixLength="1"
+                             MinimumPrefixLength="0"
+                             views:TagCompletion.OpenOnFocus="True"
                              PlaceholderText="comma-separated, e.g. billable, review"
                              HorizontalAlignment="Stretch"/>
             <TextBlock Text="Project"/>

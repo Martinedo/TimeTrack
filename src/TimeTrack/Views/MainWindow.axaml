@@ -68,17 +68,35 @@
         <Style Selector="Border.row:pointerover">
             <Setter Property="Background" Value="#262626"/>
         </Style>
-        <!-- Hover-only icons: hidden by default, shown when the row is hovered -->
-        <Style Selector="Border.row Button.hoverCopy">
-            <Setter Property="Opacity" Value="0"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="4,0"/>
-            <Setter Property="MinWidth" Value="0"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
+        <!-- Ticket cell: red background when the entry has no ticket -->
+        <Style Selector="Border.ticketCell">
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="Margin" Value="6,0,6,0"/>
         </Style>
-        <Style Selector="Border.row:pointerover Button.hoverCopy">
-            <Setter Property="Opacity" Value="0.8"/>
+        <Style Selector="Border.ticketCell.missing">
+            <Setter Property="Background" Value="#A83A3A"/>
+        </Style>
+        <!-- Click-to-copy text and its short "Copied" flash -->
+        <Style Selector="Panel.copyable:pointerover TextBlock.copyText">
+            <Setter Property="TextDecorations" Value="Underline"/>
+        </Style>
+        <Style Selector="Border.copiedBadge">
+            <Setter Property="Background" Value="#3DB371"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="6,1"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="Opacity" Value="0"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.2"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.copiedBadge.show">
+            <Setter Property="Opacity" Value="1"/>
         </Style>
         <Style Selector="Border.row Button.hoverPlay">
             <Setter Property="Opacity" Value="0"/>
@@ -155,7 +173,8 @@
                                  FilterMode="Custom"
                                  TextFilter="{x:Static views:TagCompletion.Filter}"
                                  TextSelector="{x:Static views:TagCompletion.Selector}"
-                                 MinimumPrefixLength="1"
+                                 MinimumPrefixLength="0"
+                                 views:TagCompletion.OpenOnFocus="True"
                                  ToolTip.Tip="Tags, comma-separated"
                                  VerticalAlignment="Center"
                                  Margin="0,0,8,0"/>
@@ -197,20 +216,14 @@
 
         <!-- Summary strip (totals + filters + actions menu) -->
         <Border Classes="summaryStrip" DockPanel.Dock="Top">
-            <Grid RowDefinitions="Auto,Auto">
+            <Grid ColumnDefinitions="*,Auto">
 
-                <!-- Row 0: totals + overflow menu -->
-                <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <TextBlock Classes="sectionHeader" Text="{Binding TotalLabel}" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding TotalText}" FontFamily="Consolas" FontSize="16" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding FilterContext}"
-                                   IsVisible="{Binding HasFilterContext}"
-                                   Foreground="#BBBBBB" FontSize="11"
-                                   VerticalAlignment="Center" Margin="12,0,0,0"/>
-                        <TextBlock Text="{Binding BackupStatus}" Foreground="#7A7A7A" FontSize="11" VerticalAlignment="Center" Margin="20,0,0,0"/>
-                    </StackPanel>
-                    <Button Grid.Column="1"
+                <!-- Right: backup status, totals + overflow menu -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <TextBlock Text="{Binding BackupStatus}" Foreground="#7A7A7A" FontSize="11" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <TextBlock Classes="sectionHeader" Text="{Binding TotalLabel}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding TotalText}" FontFamily="Consolas" FontSize="16" VerticalAlignment="Center"/>
+                    <Button
                             Content="⋮"
                             FontSize="18"
                             FontWeight="Bold"
@@ -228,10 +241,10 @@
                             </MenuFlyout>
                         </Button.Flyout>
                     </Button>
-                </Grid>
+                </StackPanel>
 
-                <!-- Row 1: filters wrap when the window gets narrow -->
-                <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,6,0,0" ItemSpacing="6" LineSpacing="4">
+                <!-- Left: filters wrap when the window gets narrow -->
+                <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" ItemSpacing="6" LineSpacing="4">
                     <StackPanel Orientation="Horizontal" Spacing="4">
                         <ComboBox ItemsSource="{Binding FilterClients}"
                                   SelectedItem="{Binding FilterClient}"
@@ -301,7 +314,7 @@
                                         <StackPanel>
                                             <Border Classes="row"
                                                     Tapped="OnRowTapped">
-                                                <Grid ColumnDefinitions="32,120,*,200,80,56,Auto">
+                                                <Grid ColumnDefinitions="32,120,*,160,80,56,Auto">
 
                                                     <!-- Count badge: clickable to expand when cumulated -->
                                                     <Button Grid.Column="0"
@@ -312,27 +325,44 @@
                                                             ToolTip.Tip="Show individual segments"
                                                             VerticalAlignment="Center"/>
 
-                                                    <!-- Ticket # cell with hover copy; fixed width so description aligns across rows -->
-                                                    <Grid Grid.Column="1" ColumnDefinitions="*,Auto" Margin="6,0,6,0">
-                                                        <TextBlock Grid.Column="0"
-                                                                   Text="{Binding TicketNumber}"
-                                                                   FontWeight="Bold"
-                                                                   VerticalAlignment="Center"
-                                                                   TextTrimming="CharacterEllipsis"/>
-                                                        <Button Grid.Column="1"
-                                                                Classes="hoverCopy"
-                                                                Content="📋"
-                                                                IsVisible="{Binding HasTicket}"
-                                                                Click="OnCopyTicket"
-                                                                ToolTip.Tip="Copy ticket"/>
-                                                    </Grid>
+                                                    <!-- Ticket # cell: click to copy; red when missing; fixed width so description aligns across rows -->
+                                                    <Border Grid.Column="1"
+                                                            Classes="ticketCell"
+                                                            Classes.missing="{Binding !HasTicket}">
+                                                        <Panel Classes="copyable"
+                                                               Tag="ticket"
+                                                               Background="Transparent"
+                                                               HorizontalAlignment="Left"
+                                                               Tapped="OnCopyTapped">
+                                                            <TextBlock Classes="copyText"
+                                                                       Text="{Binding TicketNumber}"
+                                                                       FontWeight="Bold"
+                                                                       VerticalAlignment="Center"
+                                                                       TextTrimming="CharacterEllipsis"/>
+                                                            <Border Classes="copiedBadge">
+                                                                <TextBlock Text="Copied" FontSize="11" Foreground="White"/>
+                                                            </Border>
+                                                        </Panel>
+                                                    </Border>
 
-                                                    <!-- Description with hover copy -->
-                                                    <Grid Grid.Column="2" ColumnDefinitions="*,Auto,Auto">
-                                                        <TextBlock Grid.Column="0"
-                                                                   Text="{Binding Description}"
-                                                                   VerticalAlignment="Center"
-                                                                   TextTrimming="CharacterEllipsis"/>
+                                                    <!-- Description: click to copy, full text in tooltip -->
+                                                    <Grid Grid.Column="2" ColumnDefinitions="*,Auto">
+                                                        <Panel Grid.Column="0"
+                                                               Classes="copyable"
+                                                               Tag="description"
+                                                               Background="Transparent"
+                                                               HorizontalAlignment="Left"
+                                                               Tapped="OnCopyTapped"
+                                                               ToolTip.Tip="{Binding DescriptionTip}"
+                                                               ToolTip.ShowDelay="300">
+                                                            <TextBlock Classes="copyText"
+                                                                       Text="{Binding Description}"
+                                                                       VerticalAlignment="Center"
+                                                                       TextTrimming="CharacterEllipsis"/>
+                                                            <Border Classes="copiedBadge">
+                                                                <TextBlock Text="Copied" FontSize="11" Foreground="White"/>
+                                                            </Border>
+                                                        </Panel>
                                                         <Border Grid.Column="1"
                                                                 IsVisible="{Binding HasTag}"
                                                                 Background="#33808080"
@@ -342,19 +372,11 @@
                                                                 VerticalAlignment="Center">
                                                             <TextBlock Text="{Binding Tag}" FontSize="11"/>
                                                         </Border>
-                                                        <Button Grid.Column="2"
-                                                                Classes="hoverCopy"
-                                                                Content="📋"
-                                                                IsVisible="{Binding HasDescription}"
-                                                                Click="OnCopyDescription"
-                                                                ToolTip.Tip="Copy description"/>
                                                     </Grid>
 
                                                     <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
                                                         <Border Background="{Binding ProjectColor}" Width="8" Height="8" CornerRadius="4" Margin="0,0,6,0"/>
-                                                        <TextBlock Text="{Binding ProjectName}"/>
-                                                        <TextBlock Text=" • " Foreground="#777"/>
-                                                        <TextBlock Text="{Binding ClientName}" Foreground="#999"/>
+                                                        <TextBlock Text="{Binding ProjectName}" TextTrimming="CharacterEllipsis"/>
                                                     </StackPanel>
 
                                                     <TextBlock Grid.Column="4"

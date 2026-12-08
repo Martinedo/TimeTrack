@@ -569,13 +569,13 @@ public partial class MainWindowViewModel : ViewModelBase
         var raw = EntryRepository.LoadEntriesInRange(fromUtc, toUtc);
 
         // Convert raw entries to local segments, clipped to the filter window and split across
-        // local midnight. Unfinished running entries get their "end" pinned to now.
+        // local midnight. The running entry (no end yet) is left out until it is stopped.
         var segments = new List<(DateTime StartLocal, DateTime EndLocal, TimeEntry Entry)>();
         foreach (var e in raw)
         {
+            if (e.EndTimeUtc is not { } end) continue;
             if (!MatchesFilter(e)) continue;
             var start = e.StartTimeUtc;
-            var end = e.EndTimeUtc ?? DateTime.UtcNow;
             if (end < start) end = start;
             // Clip to window
             if (end <= fromUtc) continue;
