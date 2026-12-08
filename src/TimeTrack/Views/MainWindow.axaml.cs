@@ -56,9 +56,9 @@ public partial class MainWindow : Window
                 await new EntryEditWindow { DataContext = new EntryEditViewModel(row, seg) }.ShowDialog(this);
                 vm.RefreshEntries();
             };
-            vm.RequestEditRunningTimer += async () =>
+            vm.RequestEditRunningTimer += async timer =>
             {
-                var dlg = new RunningTimerEditWindow { DataContext = new RunningTimerEditViewModel(vm.Services.Timer) };
+                var dlg = new RunningTimerEditWindow { DataContext = new RunningTimerEditViewModel(timer) };
                 await dlg.ShowDialog(this);
                 vm.RefreshEntries();
             };
@@ -274,22 +274,5 @@ public partial class MainWindow : Window
     {
         if (e.Source is Control src && IsInsideButton(src)) return;
         if (SegmentFor(sender) is { } seg) Vm?.EditSegmentCommand.Execute(seg);
-    }
-
-    private void OnEditRunningTimer(object? sender, RoutedEventArgs e)
-    {
-        Vm?.EditRunningTimerCommand.Execute(null);
-    }
-
-    private void OnTicketSuggestionSelected(object? sender, SelectionChangedEventArgs e)
-    {
-        if (sender is AutoCompleteBox acb && acb.SelectedItem is AutocompleteSuggestion s)
-            Vm?.ApplySuggestionCommand.Execute(s);
-    }
-
-    private void OnDescriptionSuggestionSelected(object? sender, SelectionChangedEventArgs e)
-    {
-        if (sender is AutoCompleteBox acb && acb.SelectedItem is AutocompleteSuggestion s)
-            Vm?.ApplySuggestionCommand.Execute(s);
     }
 }

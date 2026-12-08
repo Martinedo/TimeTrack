@@ -106,12 +106,15 @@ public partial class App : Application
         UpdateTrayState();
         if (_mainVm != null)
         {
-            _mainVm.PropertyChanged += (_, e) =>
+            foreach (var slot in new[] { _mainVm.MainTimer, _mainVm.SecondTimer })
             {
-                if (e.PropertyName is nameof(MainWindowViewModel.IsRunning)
-                                   or nameof(MainWindowViewModel.TimerText))
-                    UpdateTrayState();
-            };
+                slot.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName is nameof(TimerSlotViewModel.IsRunning)
+                                       or nameof(TimerSlotViewModel.TimerText))
+                        UpdateTrayState();
+                };
+            }
         }
 
         var showHide = new NativeMenuItem("Show / Hide");
@@ -119,7 +122,7 @@ public partial class App : Application
         var quit = new NativeMenuItem("Quit");
         quit.Click += (_, _) => QuitApp(desktop);
         var toggleTimer = new NativeMenuItem("Start / Stop timer");
-        toggleTimer.Click += (_, _) => Dispatcher.UIThread.Post(() => _mainVm?.StartStopCommand.Execute(null));
+        toggleTimer.Click += (_, _) => Dispatcher.UIThread.Post(() => _mainVm?.MainTimer.StartStopCommand.Execute(null));
 
         var menu = new NativeMenu();
         menu.Add(showHide);
@@ -135,10 +138,14 @@ public partial class App : Application
     private void UpdateTrayState()
     {
         if (_trayIcon == null || _mainVm == null) return;
-        var running = _mainVm.IsRunning;
+        var times = new[] { _mainVm.MainTimer, _mainVm.SecondTimer }
+            .Where(s => s.IsRunning)
+            .Select(s => s.TimerText)
+            .ToList();
+        var running = times.Count > 0;
         var icon = running ? _runningIcon : _idleIcon;
         if (!ReferenceEquals(_trayIcon.Icon, icon)) _trayIcon.Icon = icon;
-        _trayIcon.ToolTipText = running ? $"TimeTrack – running {_mainVm.TimerText}" : "TimeTrack – stopped";
+        _trayIcon.ToolTipText = running ? $"TimeTrack – running {string.Join(" + ", times)}" : "TimeTrack – stopped";
     }
 
     private void ToggleMainWindow()

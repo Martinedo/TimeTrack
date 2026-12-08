@@ -8,12 +8,14 @@ public class AppServices
 {
     public SettingsStore Settings { get; }
     public TimerService Timer { get; }
+    public TimerService SecondTimer { get; }
     public BackupService Backup { get; }
 
     public AppServices()
     {
         Settings = new SettingsStore();
-        Timer = new TimerService();
+        Timer = new TimerService(Settings);
+        SecondTimer = new TimerService(Settings, isSecond: true);
         Backup = new BackupService(Settings);
     }
 }

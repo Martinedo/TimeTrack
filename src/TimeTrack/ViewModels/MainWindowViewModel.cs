@@ -51,12 +51,20 @@ public partial class MainWindowViewModel : ViewModelBase
         // Load settings and running-timer state, then cached lookups.
         _services.Settings.Load();
         _services.Timer.Load();
+        _services.SecondTimer.Load();
+
+        MainTimer = new TimerSlotViewModel(this, _services.Timer);
+        SecondTimer = new TimerSlotViewModel(this, _services.SecondTimer);
 
         ReloadLookups();
-        RestoreFromTimerState();
+        foreach (var slot in Slots)
+        {
+            slot.RestoreFromTimer();
+            slot.Timer.EntryCommitted += _ => RefreshEntries();
+        }
 
-        _services.Timer.Changed += OnTimerChanged;
-        _services.Timer.EntryCommitted += _ => RefreshEntries();
+        // A second timer that is still running must never be hidden.
+        _showSecondTimer = _services.Settings.ShowSecondTimer || SecondTimer.IsRunning;
 
         _tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _tick.Tick += (_, _) => OnTick();
@@ -73,12 +81,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
     // --- Top bar state ---
 
-    [ObservableProperty] private string _ticketNumber = string.Empty;
-    [ObservableProperty] private string _description = string.Empty;
-    [ObservableProperty] private string _tag = string.Empty;
-    [ObservableProperty] private Project? _selectedProject;
-    [ObservableProperty] private string _timerText = "00:00:00";
-    [ObservableProperty] private bool _isRunning;
+    public TimerSlotViewModel MainTimer { get; }
+    public TimerSlotViewModel SecondTimer { get; }
+    private TimerSlotViewModel[] Slots => new[] { MainTimer, SecondTimer };
+
+    [ObservableProperty] private bool _showSecondTimer;
 
     public ObservableCollection<Project> AllProjects { get; } = new();
     public ObservableCollection<Client> AllClients { get; } = new();
@@ -87,7 +94,7 @@ public partial class MainWindowViewModel : ViewModelBase
     public ObservableCollection<string> TagSuggestions { get; } = new();
 
     /// <summary>The project flagged as default (falls back to the first active project).</summary>
-    private Project? DefaultProject => AllProjects.FirstOrDefault(p => p.IsDefault) ?? AllProjects.FirstOrDefault();
+    public Project? DefaultProject => AllProjects.FirstOrDefault(p => p.IsDefault) ?? AllProjects.FirstOrDefault();
 
     // --- Summary strip / filters ---
 
@@ -130,7 +137,7 @@ public partial class MainWindowViewModel : ViewModelBase
     public event Action<EntryRowViewModel>? RequestEditEntry;
     public event Action<EntryRowViewModel>? RequestEditMergedEntry;
     public event Action<EntryRowViewModel, SegmentViewModel>? RequestEditSegment;
-    public event Action? RequestEditRunningTimer;
+    public event Action<TimerService>? RequestEditRunningTimer;
     public event Func<System.Threading.Tasks.Task<string?>>? RequestPickCsvFile;
     public event Action<string>? RequestShowMessage;
 
@@ -142,17 +149,13 @@ public partial class MainWindowViewModel : ViewModelBase
 
     // -------------------------------------------------------------------
 
-    /// <summary>
-    /// True while the top-bar fields are being filled programmatically (startup restore, lookup
-    /// reload). Suppresses the "edit the running entry live" handlers, which would otherwise write
-    /// half-restored values back to the running entry.
-    /// </summary>
-    private bool _syncingFields;
-
     private void ReloadLookups()
     {
         var clients = EntryRepository.LoadAllClients(includeArchived: false);
         var projects = EntryRepository.LoadAllProjects(includeArchived: false);
+
+        // Remember the selections before the project list (and with it the combo boxes) is cleared.
+        foreach (var slot in Slots) slot.BeginProjectReload();
 
         AllClients.Clear();
         foreach (var c in clients) AllClients.Add(c);
@@ -168,15 +171,10 @@ public partial class MainWindowViewModel : ViewModelBase
 
         ReloadSuggestions();
 
-        // Lookups are fresh instances, so re-pick the selection by id. When the timer is idle and
-        // nothing usable is selected, preselect the default project for the next entry.
-        var keep = SelectedProject == null ? null : AllProjects.FirstOrDefault(p => p.Id == SelectedProject.Id);
-        _syncingFields = true;
-        try { SelectedProject = keep ?? DefaultProject; }
-        finally { _syncingFields = false; }
+        foreach (var slot in Slots) slot.EndProjectReload();
     }
 
-    private void ReloadSuggestions()
+    public void ReloadSuggestions()
     {
         var list = EntryRepository.LoadSuggestions();
         Suggestions.Clear();
@@ -185,41 +183,18 @@ public partial class MainWindowViewModel : ViewModelBase
         foreach (var t in EntryRepository.LoadDistinctTags()) TagSuggestions.Add(t);
     }
 
-    private void RestoreFromTimerState()
-    {
-        var t = _services.Timer;
-        if (t.IsRunning)
-        {
-            _syncingFields = true;
-            try
-            {
-                TicketNumber = t.TicketNumber;
-                Description = t.Description;
-                Tag = t.Tag;
-                if (t.ProjectId is int pid && AllProjects.FirstOrDefault(p => p.Id == pid) is { } running)
-                    SelectedProject = running;
-            }
-            finally { _syncingFields = false; }
-            IsRunning = true;
-            TimerText = TimeMath.FormatHms(t.Elapsed);
-        }
-    }
-
-    private void OnTimerChanged()
-    {
-        IsRunning = _services.Timer.IsRunning;
-        if (!IsRunning)
-        {
-            TimerText = "00:00:00";
-        }
-    }
-
     private void OnTick()
     {
-        if (_services.Timer.IsRunning)
+        var anyRunning = false;
+        foreach (var slot in Slots)
         {
-            _services.Timer.SplitAtLocalMidnightIfNeeded();
-            TimerText = TimeMath.FormatHms(_services.Timer.Elapsed);
+            if (!slot.Timer.IsRunning) continue;
+            anyRunning = true;
+            slot.Tick();
+        }
+
+        if (anyRunning)
+        {
             CheckIdle();
         }
         else
@@ -242,10 +217,6 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 IdleStartedUtc = _idleStartedUtc!.Value,
                 IdleDuration = idle,
-                RunningTicket = _services.Timer.TicketNumber,
-                RunningDescription = _services.Timer.Description,
-                RunningTag = _services.Timer.Tag,
-                RunningProjectId = _services.Timer.ProjectId ?? 0,
             };
             _idlePromptShown = true;
             RequestIdlePrompt?.Invoke(ctx);
@@ -256,24 +227,20 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Idle time applies to the person, so the decision covers every running timer.</summary>
     public void ApplyIdleDecision(IdlePromptContext ctx, IdleDecision decision)
     {
-        var t = _services.Timer;
-        switch (decision)
+        if (decision != IdleDecision.KeepIdle)
         {
-            case IdleDecision.DiscardIdle:
+            foreach (var slot in Slots)
+            {
+                var t = slot.Timer;
+                if (!t.IsRunning) continue;
+                var (ticket, description, tag, projectId) = (t.TicketNumber, t.Description, t.Tag, t.ProjectId ?? 0);
                 t.Stop(ctx.IdleStartedUtc);
-                break;
-            case IdleDecision.DiscardAndContinue:
-                t.Stop(ctx.IdleStartedUtc);
-                t.Start(ctx.RunningTicket, ctx.RunningDescription, ctx.RunningProjectId, ctx.RunningTag);
-                TicketNumber = ctx.RunningTicket;
-                Description = ctx.RunningDescription;
-                SelectedProject = AllProjects.FirstOrDefault(p => p.Id == ctx.RunningProjectId);
-                break;
-            case IdleDecision.KeepIdle:
-                // no-op; timer keeps running
-                break;
+                if (decision == IdleDecision.DiscardAndContinue)
+                    t.Start(ticket, description, projectId, tag);
+            }
         }
         _idlePromptShown = false;
         _idleStartedUtc = null;
@@ -284,7 +251,7 @@ public partial class MainWindowViewModel : ViewModelBase
         // Run once per hour; check every minute so we don't sleep through the window.
         if ((DateTime.UtcNow - _lastBackupAttempt) < TimeSpan.FromHours(1)) return;
         _lastBackupAttempt = DateTime.UtcNow;
-        var path = _services.Backup.RunAutoBackup(_services.Timer.IsRunning);
+        var path = _services.Backup.RunAutoBackup(Slots.Any(s => s.Timer.IsRunning));
         if (path != null)
             BackupStatus = $"Backed up {Path.GetFileName(path)}";
         else if (_services.Backup.LastError != null)
@@ -294,60 +261,10 @@ public partial class MainWindowViewModel : ViewModelBase
     // --- Commands ---
 
     [RelayCommand]
-    private void StartStop()
-    {
-        if (_services.Timer.IsRunning)
-        {
-            _services.Timer.Stop();
-            TicketNumber = string.Empty;
-            Description = string.Empty;
-            Tag = string.Empty;
-            SelectedProject = DefaultProject;
-            _services.Backup.NoteChange();
-            ReloadSuggestions();
-        }
-        else
-        {
-            if (SelectedProject == null) return;
-            _services.Timer.Start(TicketNumber, Description, SelectedProject.Id, Tag);
-            _services.Backup.NoteChange();
-        }
-        RefreshEntries();
-    }
-
-    [RelayCommand]
-    private void ApplySuggestion(AutocompleteSuggestion? s)
-    {
-        if (s == null) return;
-        Tag = s.Tag;
-        TicketNumber = s.TicketNumber;
-        Description = s.Description;
-        var p = AllProjects.FirstOrDefault(x => x.Id == s.ProjectId);
-        if (p != null) SelectedProject = p;
-        if (!_services.Timer.IsRunning && SelectedProject != null)
-        {
-            _services.Timer.Start(TicketNumber, Description, SelectedProject.Id, Tag);
-            _services.Backup.NoteChange();
-            RefreshEntries();
-        }
-    }
-
-    [RelayCommand]
     private void ReplayRow(EntryRowViewModel row)
     {
         if (row == null) return;
-        Tag = row.Tag;
-        TicketNumber = row.TicketNumber;
-        Description = row.Description;
-        var p = AllProjects.FirstOrDefault(x => x.Id == row.ProjectId);
-        if (p != null) SelectedProject = p;
-        if (_services.Timer.IsRunning) _services.Timer.Stop();
-        if (SelectedProject != null)
-        {
-            _services.Timer.Start(TicketNumber, Description, SelectedProject.Id, Tag);
-            _services.Backup.NoteChange();
-            RefreshEntries();
-        }
+        MainTimer.Replay(row);
     }
 
     [RelayCommand]
@@ -392,11 +309,9 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void ClearProjectFilter() => FilterProject = null;
 
-    [RelayCommand]
-    private void EditRunningTimer()
+    public void EditRunningTimer(TimerService timer)
     {
-        if (!_services.Timer.IsRunning) return;
-        RequestEditRunningTimer?.Invoke();
+        if (timer.IsRunning) RequestEditRunningTimer?.Invoke(timer);
     }
 
     [RelayCommand]
@@ -490,26 +405,11 @@ public partial class MainWindowViewModel : ViewModelBase
     partial void OnCustomFromChanged(DateTimeOffset? value) { if (DateRange == DateRangePreset.Custom) RefreshEntries(); }
     partial void OnCustomToChanged(DateTimeOffset? value) { if (DateRange == DateRangePreset.Custom) RefreshEntries(); }
 
-    // If the user edits the fields while a timer is running, update the running entry live.
-    partial void OnTicketNumberChanged(string value)
+    // Hiding the second timer stops (and saves) it, so nothing keeps running out of sight.
+    partial void OnShowSecondTimerChanged(bool value)
     {
-        if (!_syncingFields && _services.Timer.IsRunning && SelectedProject != null)
-            _services.Timer.UpdateRunning(value, Description, SelectedProject.Id, Tag);
-    }
-    partial void OnDescriptionChanged(string value)
-    {
-        if (!_syncingFields && _services.Timer.IsRunning && SelectedProject != null)
-            _services.Timer.UpdateRunning(TicketNumber, value, SelectedProject.Id, Tag);
-    }
-    partial void OnSelectedProjectChanged(Project? value)
-    {
-        if (!_syncingFields && _services.Timer.IsRunning && value != null)
-            _services.Timer.UpdateRunning(TicketNumber, Description, value.Id, Tag);
-    }
-    partial void OnTagChanged(string value)
-    {
-        if (!_syncingFields && _services.Timer.IsRunning && SelectedProject != null)
-            _services.Timer.UpdateRunning(TicketNumber, Description, SelectedProject.Id, value);
+        _services.Settings.ShowSecondTimer = value;
+        if (!value && SecondTimer.IsRunning) SecondTimer.Stop();
     }
 
     // -------------------------------------------------------------------
@@ -673,8 +573,4 @@ public class IdlePromptContext
 {
     public DateTime IdleStartedUtc { get; set; }
     public TimeSpan IdleDuration { get; set; }
-    public string RunningTicket { get; set; } = string.Empty;
-    public string RunningDescription { get; set; } = string.Empty;
-    public string RunningTag { get; set; } = string.Empty;
-    public int RunningProjectId { get; set; }
 }

@@ -6,11 +6,21 @@ using TimeTrack.Models;
 namespace TimeTrack.Services;
 
 /// <summary>
-/// Owns the currently running time entry. Plain class, no interfaces.
+/// Owns one running time entry. There are two instances (main and second timer); the id of the
+/// second timer's entry is kept in the settings so each recovers its own entry after a restart.
 /// Call <see cref="Load"/> on startup to recover any in-flight running entry.
 /// </summary>
 public class TimerService
 {
+    private readonly SettingsStore _settings;
+    private readonly bool _isSecond;
+
+    public TimerService(SettingsStore settings, bool isSecond = false)
+    {
+        _settings = settings;
+        _isSecond = isSecond;
+    }
+
     /// <summary>The database id of the currently running entry, or null.</summary>
     public int? RunningEntryId { get; private set; }
 
@@ -34,8 +44,9 @@ public class TimerService
     public void Load()
     {
         using var db = new TimeTrackDb();
+        var secondId = _settings.GetInt(SettingsStore.KeySecondTimerEntryId, 0);
         var running = db.TimeEntries
-            .Where(e => e.EndTimeUtc == null)
+            .Where(e => e.EndTimeUtc == null && (e.Id == secondId) == _isSecond)
             .OrderByDescending(e => e.StartTimeUtc)
             .FirstOrDefault();
         if (running != null)
@@ -69,7 +80,7 @@ public class TimerService
         db.TimeEntries.Add(entry);
         db.SaveChanges();
 
-        RunningEntryId = entry.Id;
+        SetRunningEntryId(entry.Id);
         StartedAtUtc = now;
         TicketNumber = entry.TicketNumber;
         Description = entry.Description;
@@ -93,7 +104,7 @@ public class TimerService
             db.SaveChanges();
         }
         var committedId = RunningEntryId.Value;
-        RunningEntryId = null;
+        SetRunningEntryId(null);
         StartedAtUtc = null;
         TicketNumber = string.Empty;
         Description = string.Empty;
@@ -101,6 +112,12 @@ public class TimerService
         ProjectId = null;
         Changed?.Invoke();
         EntryCommitted?.Invoke(committedId);
+    }
+
+    private void SetRunningEntryId(int? id)
+    {
+        RunningEntryId = id;
+        if (_isSecond) _settings.Set(SettingsStore.KeySecondTimerEntryId, id ?? 0);
     }
 
     /// <summary>Adjust the start time of the running entry in place.</summary>
@@ -173,7 +190,7 @@ public class TimerService
         db.TimeEntries.Add(next);
         db.SaveChanges();
 
-        RunningEntryId = next.Id;
+        SetRunningEntryId(next.Id);
         StartedAtUtc = nextMidnightUtc;
         Changed?.Invoke();
         EntryCommitted?.Invoke(entry.Id);

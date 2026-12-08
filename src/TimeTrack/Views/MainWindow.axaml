@@ -122,96 +122,13 @@
 
         <!-- Top bar (always visible, responsive) -->
         <Border Classes="topBar" DockPanel.Dock="Top">
-            <Grid ColumnDefinitions="110,*,120,170,Auto,Auto">
-
-                <AutoCompleteBox Grid.Column="0"
-                                 PlaceholderText="Ticket #"
-                                 Text="{Binding TicketNumber}"
-                                 ItemsSource="{Binding Suggestions}"
-                                 FilterMode="Contains"
-                                 MinimumPrefixLength="1"
-                                 ValueMemberBinding="{Binding TicketNumber}"
-                                 SelectionChanged="OnTicketSuggestionSelected"
-                                 VerticalAlignment="Center"
-                                 Margin="0,0,8,0">
-                    <AutoCompleteBox.ItemTemplate>
-                        <DataTemplate DataType="svc:AutocompleteSuggestion">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{Binding TicketNumber}" FontWeight="Bold"
-                                           Foreground="#AAAAAA" Margin="0,0,8,0"/>
-                                <TextBlock Text="{Binding Description}"/>
-                            </StackPanel>
-                        </DataTemplate>
-                    </AutoCompleteBox.ItemTemplate>
-                </AutoCompleteBox>
-
-                <AutoCompleteBox Grid.Column="1"
-                                 PlaceholderText="What are you working on?"
-                                 Text="{Binding Description}"
-                                 ItemsSource="{Binding Suggestions}"
-                                 FilterMode="Contains"
-                                 MinimumPrefixLength="1"
-                                 ValueMemberBinding="{Binding Description}"
-                                 SelectionChanged="OnDescriptionSuggestionSelected"
-                                 VerticalAlignment="Center"
-                                 Margin="0,0,8,0">
-                    <AutoCompleteBox.ItemTemplate>
-                        <DataTemplate DataType="svc:AutocompleteSuggestion">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{Binding TicketNumber}" FontWeight="Bold"
-                                           Foreground="#AAAAAA" Margin="0,0,8,0"/>
-                                <TextBlock Text="{Binding Description}"/>
-                            </StackPanel>
-                        </DataTemplate>
-                    </AutoCompleteBox.ItemTemplate>
-                </AutoCompleteBox>
-
-                <AutoCompleteBox Grid.Column="2"
-                                 PlaceholderText="Tag"
-                                 Text="{Binding Tag}"
-                                 ItemsSource="{Binding TagSuggestions}"
-                                 FilterMode="Custom"
-                                 TextFilter="{x:Static views:TagCompletion.Filter}"
-                                 TextSelector="{x:Static views:TagCompletion.Selector}"
-                                 MinimumPrefixLength="0"
-                                 views:TagCompletion.OpenOnFocus="True"
-                                 ToolTip.Tip="Tags, comma-separated"
-                                 VerticalAlignment="Center"
-                                 Margin="0,0,8,0"/>
-
-                <ComboBox Grid.Column="3"
-                          ItemsSource="{Binding AllProjects}"
-                          SelectedItem="{Binding SelectedProject}"
-                          PlaceholderText="Project"
-                          VerticalAlignment="Center"
-                          Margin="0,0,12,0">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Orientation="Horizontal">
-                                <Border Background="{Binding Color}" Width="10" Height="10" CornerRadius="5" Margin="0,0,6,0"/>
-                                <TextBlock Text="{Binding Name}"/>
-                            </StackPanel>
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-
-                <!-- Timer text: click to edit running start time -->
-                <Button Grid.Column="4"
-                        Classes="timerText"
-                        Content="{Binding TimerText}"
-                        Click="OnEditRunningTimer"
-                        ToolTip.Tip="Click to adjust running timer"
-                        VerticalAlignment="Center"
-                        Margin="0,0,12,0"/>
-
-                <Button Grid.Column="5"
-                        Classes="round"
-                        Classes.running="{Binding IsRunning}"
-                        Classes.idle="{Binding !IsRunning}"
-                        Command="{Binding StartStopCommand}"
-                        Content="{Binding IsRunning, Converter={StaticResource StartStopText}}"
-                        ToolTip.Tip="{Binding IsRunning, Converter={StaticResource StartStopTip}}"/>
-            </Grid>
+            <StackPanel Spacing="8">
+                <views:TimerRow DataContext="{Binding MainTimer}"/>
+                <!-- The wrapper keeps the window's DataContext for the visibility binding. -->
+                <Panel IsVisible="{Binding ShowSecondTimer}">
+                    <views:TimerRow DataContext="{Binding SecondTimer}"/>
+                </Panel>
+            </StackPanel>
         </Border>
 
         <!-- Summary strip (totals + filters + actions menu) -->
@@ -237,6 +154,9 @@
                                 <MenuItem Header="Export CSV" Command="{Binding ExportCsvCommand}"/>
                                 <MenuItem Header="Refresh" Command="{Binding RefreshNowCommand}"/>
                                 <Separator/>
+                                <MenuItem Header="Show second timer"
+                                          ToggleType="CheckBox"
+                                          IsChecked="{Binding ShowSecondTimer, Mode=TwoWay}"/>
                                 <MenuItem Header="Settings" Command="{Binding OpenSettingsCommand}"/>
                             </MenuFlyout>
                         </Button.Flyout>

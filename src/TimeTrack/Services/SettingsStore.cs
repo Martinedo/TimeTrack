@@ -24,6 +24,9 @@ public class SettingsStore
     public const string KeyWindowHeight = "window.height";
     public const string KeyWindowMaximized = "window.maximized";
 
+    public const string KeySecondTimerVisible = "timer.second.visible";
+    public const string KeySecondTimerEntryId = "timer.second.entryId";
+
     private readonly Dictionary<string, string> _cache = new(StringComparer.OrdinalIgnoreCase);
 
     public void Load()
@@ -96,6 +99,12 @@ public class SettingsStore
     {
         get => GetBool(KeyStartWithWindows, false);
         set => Set(KeyStartWithWindows, value);
+    }
+
+    public bool ShowSecondTimer
+    {
+        get => GetBool(KeySecondTimerVisible, false);
+        set => Set(KeySecondTimerVisible, value);
     }
 
     public bool CloseToTray
