@@ -140,6 +140,7 @@ public partial class MainWindowViewModel : ViewModelBase
     public event Action<TimerService>? RequestEditRunningTimer;
     public event Func<System.Threading.Tasks.Task<string?>>? RequestPickCsvFile;
     public event Action<string>? RequestShowMessage;
+    public event Action<string>? RequestShowError;
 
     public AppServices Services => _services;
 
@@ -264,7 +265,29 @@ public partial class MainWindowViewModel : ViewModelBase
     private void ReplayRow(EntryRowViewModel row)
     {
         if (row == null) return;
-        MainTimer.Replay(row);
+
+        // With a single row there is nothing to choose: the entry replaces whatever it tracks.
+        if (!ShowSecondTimer)
+        {
+            MainTimer.Replay(row);
+            return;
+        }
+
+        var ticket = row.TicketNumber.Trim();
+        if (ticket.Length > 0 && Slots.Any(s => s.Timer.IsRunning &&
+                string.Equals(s.Timer.TicketNumber.Trim(), ticket, StringComparison.OrdinalIgnoreCase)))
+        {
+            RequestShowError?.Invoke($"Ticket {ticket} is already running.");
+            return;
+        }
+
+        var target = Slots.FirstOrDefault(s => s.IsEmpty);
+        if (target == null)
+        {
+            RequestShowError?.Invoke("Both timer rows are in use. Stop or clear one of them first.");
+            return;
+        }
+        target.Replay(row);
     }
 
     [RelayCommand]

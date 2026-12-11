@@ -85,6 +85,11 @@ public partial class MainWindow : Window
             {
                 await new MessageWindow { DataContext = msg }.ShowDialog(this);
             };
+            vm.RequestShowError += async msg =>
+            {
+                var dlg = new MessageWindow { DataContext = msg, Title = "Cannot start entry", Width = 420, Height = 200 };
+                await dlg.ShowDialog(this);
+            };
             vm.RequestIdlePrompt += async ctx =>
             {
                 var dlg = new IdlePromptWindow { DataContext = new IdlePromptViewModel(ctx) };

@@ -43,6 +43,12 @@ public partial class TimerSlotViewModel : ViewModelBase
     public ObservableCollection<AutocompleteSuggestion> Suggestions => _main.Suggestions;
     public ObservableCollection<string> TagSuggestions => _main.TagSuggestions;
 
+    /// <summary>Not running and nothing typed in, so an entry can be put here without losing anything.</summary>
+    public bool IsEmpty => !Timer.IsRunning
+                           && string.IsNullOrWhiteSpace(TicketNumber)
+                           && string.IsNullOrWhiteSpace(Description)
+                           && string.IsNullOrWhiteSpace(Tag);
+
     public void RestoreFromTimer()
     {
         if (!Timer.IsRunning) return;
